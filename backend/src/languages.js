@@ -129,7 +129,7 @@ const REDIRECTS = {
 
 const replaceTarget = (value, target) => value.replace(/\{target\}/g, String(target));
 
-export function localizedRedirects(language, target = 31) {
+export function localizedRedirects(language, target = 'the target') {
   const copy = REDIRECTS[language] || REDIRECTS.English;
   return Object.fromEntries(
     Object.entries(copy).map(([key, value]) => [key, replaceTarget(value, target)])
