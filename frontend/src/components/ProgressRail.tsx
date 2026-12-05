@@ -41,7 +41,7 @@ export function ProgressRail({ turn, hints, completed }: ProgressRailProps) {
                     done
                       ? 'border-aubergine bg-aubergine text-paper'
                       : active
-                        ? 'border-aubergine/40 bg-pear text-aubergine'
+                        ? 'border-aubergine/40 bg-pear text-onpear'
                         : 'border-aubergine/25 bg-transparent'
                   )}
                   aria-current={active ? 'step' : undefined}
@@ -50,7 +50,7 @@ export function ProgressRail({ turn, hints, completed }: ProgressRailProps) {
                   {done ? (
                     <CheckIcon className="h-3 w-3" />
                   ) : active ? (
-                    <span className="h-2 w-2 rounded-full bg-aubergine" />
+                    <span className="h-2 w-2 rounded-full bg-onpear" />
                   ) : null}
                 </span>
               </div>

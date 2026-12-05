@@ -2,6 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --paper: 246 243 233;
+  --card: 255 253 247;
+  --aubergine: 33 25 45;
+  --lilac: 234 224 247;
+  --pear: 221 244 119;
+  --plum: 42 33 51;
+  --ink: 95 85 104;
+  --line: 226 216 198;
+  --stone: 237 231 218;
+  --onyx: 21 16 28;
+  --onpear: 33 25 45;
+  --solid: 33 25 45;
+  --solid-text: 246 243 233;
+  --solid-hover: 21 16 28;
+  --solid-hover-text: 246 243 233;
+  --focus: 57 36 78;
+}
+
+.dark {
+  color-scheme: dark;
+  --paper: 20 16 25;
+  --card: 30 24 38;
+  --aubergine: 238 231 247;
+  --lilac: 46 37 63;
+  --pear: 221 244 119;
+  --plum: 226 218 235;
+  --ink: 167 155 178;
+  --line: 64 54 76;
+  --stone: 38 31 48;
+  --onyx: 10 8 14;
+  --onpear: 33 25 45;
+  --solid: 234 224 247;
+  --solid-text: 33 25 45;
+  --solid-hover: 221 244 119;
+  --solid-hover-text: 33 25 45;
+  --focus: 221 244 119;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -26,13 +66,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgba(57, 36, 78, 0.55);
+    outline: 2px solid rgb(var(--focus) / 0.65);
     outline-offset: 2px;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(57, 36, 78, 0.22) transparent;
+    scrollbar-color: rgb(var(--ink) / 0.35) transparent;
   }
 
   ::-webkit-scrollbar {
@@ -41,8 +81,8 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(57, 36, 78, 0.2);
-    border: 3px solid #f6f3e9;
+    background: rgb(var(--ink) / 0.3);
+    border: 3px solid rgb(var(--paper));
     border-radius: 999px;
   }
 
@@ -80,6 +120,24 @@
     @apply rounded-lg border border-aubergine/20;
   }
 
+  .btn-solid {
+    background-color: rgb(var(--solid));
+    color: rgb(var(--solid-text));
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .btn-solid:hover:not(:disabled) {
+    background-color: rgb(var(--solid-hover));
+    color: rgb(var(--solid-hover-text));
+  }
+
+  .btn-solid:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
   .field {
     @apply w-full resize-none rounded-lg border border-aubergine/20 bg-card px-4 py-3 text-[15px] leading-relaxed text-plum placeholder:text-ink/60 focus:border-aubergine/45 focus:outline-none;
   }
@@ -95,7 +153,7 @@
 }
 
 .paper-grain {
-  background-image: radial-gradient(rgba(57, 36, 78, 0.035) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(var(--ink) / 0.055) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 

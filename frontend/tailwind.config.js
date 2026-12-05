@@ -1,19 +1,21 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        paper: '#F6F3E9',
-        card: '#FFFDF7',
-        aubergine: '#21192D',
-        lilac: '#EAE0F7',
-        pear: '#DDF477',
-        plum: '#2A2133',
-        ink: '#5F5568',
-        line: '#E2D8C6',
-        stone: '#EDE7DA',
-        onyx: '#15101C',
+        paper: 'rgb(var(--paper) / <alpha-value>)',
+        card: 'rgb(var(--card) / <alpha-value>)',
+        aubergine: 'rgb(var(--aubergine) / <alpha-value>)',
+        lilac: 'rgb(var(--lilac) / <alpha-value>)',
+        pear: 'rgb(var(--pear) / <alpha-value>)',
+        plum: 'rgb(var(--plum) / <alpha-value>)',
+        ink: 'rgb(var(--ink) / <alpha-value>)',
+        line: 'rgb(var(--line) / <alpha-value>)',
+        stone: 'rgb(var(--stone) / <alpha-value>)',
+        onyx: 'rgb(var(--onyx) / <alpha-value>)',
+        onpear: 'rgb(var(--onpear) / <alpha-value>)',
       },
       fontFamily: {
         serif: ['Fraunces', 'Georgia', 'Times New Roman', 'serif'],

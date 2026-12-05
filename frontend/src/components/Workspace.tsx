@@ -83,7 +83,7 @@ function TutorCard({ item }: { item: ChatItem }) {
     return (
       <p
         role="status"
-        className="rounded-md border border-[#DCC48C] bg-[#FBF2DA] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#6E5217]"
+        className="rounded-md border border-amber-400/40 bg-amber-100 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-amber-900 dark:border-amber-300/30 dark:bg-amber-400/10 dark:text-amber-200"
       >
         <span className="font-semibold">Offline fallback · </span>
         {item.content}
@@ -134,7 +134,7 @@ function TutorCard({ item }: { item: ChatItem }) {
 
   return (
     <div className="flex animate-fade-up gap-3 rounded-md border border-aubergine/20 bg-card px-4 py-4">
-      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-pear text-aubergine">
+      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-pear text-onpear">
         <CheckIcon className="h-3 w-3" />
       </span>
       <div className="min-w-0">
@@ -239,7 +239,7 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
           {attemptNumber > 0 ? 'Revise your reasoning' : 'Your attempt'}
         </label>
         <span className="flex items-center gap-2 text-[11.5px] text-ink">
-          <span className="rounded bg-pear px-1.5 py-0.5 text-[10.5px] font-semibold text-aubergine sm:hidden">
+          <span className="rounded bg-pear px-1.5 py-0.5 text-[10.5px] font-semibold text-onpear sm:hidden">
             Target {target}
           </span>
           Attempt {Math.min(attemptNumber + 1, 3)} of 3
@@ -297,7 +297,7 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
             type="button"
             onClick={() => void submit()}
             disabled={busy || !draft.trim()}
-            className="flex-1 rounded-md bg-aubergine px-4 py-2.5 text-[13.5px] font-semibold text-paper transition hover:bg-onyx disabled:opacity-40 sm:flex-none"
+            className="btn-solid flex-1 rounded-md px-4 py-2.5 text-[13.5px] font-semibold sm:flex-none"
           >
             {busy ? 'Checking…' : 'Submit Attempt'}
           </button>
@@ -319,7 +319,7 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
             </button>
             <button
               type="button"
-              className="rounded-md bg-aubergine px-3 py-1.5 text-[12.5px] font-semibold text-paper transition hover:bg-onyx"
+              className="btn-solid rounded-md px-3 py-1.5 text-[12.5px] font-semibold"
               onClick={() => {
                 setConfirming(false);
                 void onShowSolution();
@@ -366,7 +366,7 @@ function RunSummary({
             {summary.label}
           </h2>
         </div>
-        <span className="rounded bg-pear px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-aubergine">
+        <span className="rounded bg-pear px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-onpear">
           Run complete
         </span>
       </div>
@@ -389,7 +389,7 @@ function RunSummary({
                 {before}
               </p>
             </div>
-            <div className="rounded-md border border-aubergine/20 bg-pear/30 p-3.5">
+            <div className="rounded-md border border-aubergine/20 bg-pear/30 p-3.5 dark:border-pear/25 dark:bg-pear/10">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-aubergine/70">
                 After
               </p>
@@ -401,7 +401,7 @@ function RunSummary({
         </div>
       )}
 
-      <div className="mt-5 rounded-md bg-pear/50 px-4 py-3.5">
+      <div className="mt-5 rounded-md bg-pear/25 px-4 py-3.5 dark:border dark:border-pear/25 dark:bg-pear/10">
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-aubergine/70">
           Next step
         </p>
@@ -424,7 +424,7 @@ function RunSummary({
         <button
           type="button"
           onClick={onNewRun}
-          className="inline-flex items-center gap-2 rounded-md bg-aubergine px-4 py-2.5 text-[13.5px] font-semibold text-paper transition hover:bg-onyx"
+          className="btn-solid inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-[13.5px] font-semibold"
         >
           <RefreshIcon className="h-3.5 w-3.5" />
           Start New Run

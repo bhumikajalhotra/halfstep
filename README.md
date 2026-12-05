@@ -216,6 +216,10 @@ Responses include `{ token, state, messages, summary, meta }`. `meta.degraded` m
 ## 9. Design notes
 
 - Palette: ivory `#F6F3E9`, midnight aubergine `#21192D`, soft lavender `#EAE0F7`, acid pear `#DDF477`.
+- **Light and dark themes.** Light is the default presentation for every first visit; the moon/sun
+  control in the header switches themes, and the choice is stored in `localStorage` (no flash on
+  reload thanks to an inline boot script). Both themes use the same token set, so the dark surface
+  keeps the ivory/aubergine/lavender/pear relationship instead of inverting to grey.
 - The array sits on a full-width dark graph-paper panel with an index/value gutter,
   tick marks, and a separate pear Target chip. Tiles stay neutral until the reveal.
 - Fraunces for headings, Inter for controls and body, JetBrains Mono for the rail.

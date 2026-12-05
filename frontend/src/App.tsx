@@ -6,6 +6,7 @@ import { SearchRail } from './components/SearchRail';
 import { TopBar } from './components/TopBar';
 import { Workspace } from './components/Workspace';
 import { ApiError, api } from './lib/api';
+import { applyTheme, getInitialTheme, type Theme } from './lib/theme';
 import { cn } from './lib/cn';
 import type { ChatItem, ConceptCard, RunView, Solution, Summary, TutorMessage } from './types';
 
@@ -36,7 +37,7 @@ function WorkspaceSkeleton() {
   return (
     <div className="space-y-3" aria-label="Loading tutor workspace">
       <div className="h-20 animate-pulse rounded-lg border border-aubergine/10 bg-stone/70" />
-      <div className="h-36 animate-pulse rounded-xl border border-[#DCCBEF] bg-lilac/50" />
+      <div className="h-36 animate-pulse rounded-xl border border-aubergine/15 bg-lilac/50" />
       <div className="h-56 animate-pulse rounded-xl border border-aubergine/10 bg-card/60" />
     </div>
   );
@@ -52,6 +53,7 @@ export default function App() {
   const [starting, setStarting] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
 
   const start = useCallback(async () => {
     setStarting(true);
@@ -75,6 +77,10 @@ export default function App() {
   useEffect(() => {
     void start();
   }, [start]);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const send = async (text: string): Promise<boolean> => {
     if (!token || busy || view?.status !== 'active') return false;
@@ -130,7 +136,11 @@ export default function App() {
 
   return (
     <div className="paper-grain min-h-dvh bg-paper">
-      <TopBar onOpenConcept={() => setDrawerOpen(true)} />
+      <TopBar
+        onOpenConcept={() => setDrawerOpen(true)}
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+      />
 
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-14 pt-5 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
@@ -169,7 +179,7 @@ export default function App() {
         {error && (
           <div
             role="alert"
-            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D9A9A1] bg-[#FBEDEA] px-3.5 py-2.5 text-[12.5px] text-[#7B3B33]"
+            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/40 bg-rose-100 px-3.5 py-2.5 text-[12.5px] text-rose-900 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200"
           >
             <span>{error}</span>
             <button

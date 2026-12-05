@@ -37,7 +37,7 @@ function useReducedMotion() {
 
 function TargetChip({ target }: { target: number }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-md bg-pear px-3.5 py-2 text-[14px] font-semibold text-aubergine sm:px-5 sm:py-3 sm:text-[17px]">
+    <span className="inline-flex shrink-0 items-center rounded-md bg-pear px-3.5 py-2 text-[14px] font-semibold text-onpear sm:px-5 sm:py-3 sm:text-[17px]">
       Target {target}
     </span>
   );
@@ -301,7 +301,7 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
                     className={cn(
                       'mt-1 grid h-10 w-full place-items-center rounded-md font-mono text-[13px] font-semibold transition-all duration-500 sm:h-14 sm:text-[22px]',
                       isMid
-                        ? 'bg-pear text-aubergine'
+                        ? 'bg-pear text-onpear'
                         : live
                           ? 'bg-white/[0.13] text-white'
                           : 'bg-white/[0.03] text-white/22',
@@ -335,12 +335,12 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
       </div>
 
       {isLast && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-pear px-4 py-2.5 text-aubergine">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-pear px-4 py-2.5 text-onpear">
           <CheckIcon className="h-4 w-4" />
           <p className="text-[13.5px] font-semibold">
             Found {solution.final.target} at index {solution.final.index}
           </p>
-          <p className="text-[12.5px] text-aubergine/70">
+          <p className="text-[12.5px] text-onpear/70">
             after {solution.final.inspected} inspections
           </p>
         </div>
@@ -360,7 +360,7 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
           type="button"
           onClick={next}
           disabled={isLast}
-          className="inline-flex items-center gap-1 rounded-md bg-pear px-3 py-1.5 text-[12.5px] font-semibold text-aubergine transition hover:bg-pear/90 disabled:bg-white/10 disabled:text-white/35"
+          className="inline-flex items-center gap-1 rounded-md bg-pear px-3 py-1.5 text-[12.5px] font-semibold text-onpear transition hover:bg-pear/90 disabled:bg-white/10 disabled:text-white/35"
         >
           Next Step
           <ChevronRight className="h-3.5 w-3.5" />
@@ -384,7 +384,7 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
 
 export function SearchRail({ practice, solution }: { practice: Practice; solution: Solution | null }) {
   return (
-    <section aria-label="Search rail" className="graph-paper-dark overflow-hidden rounded-md">
+    <section aria-label="Search rail" className="graph-paper-dark overflow-hidden rounded-md border border-black/5 dark:border-white/10">
       {solution ? (
         <ReplayRail practice={practice} solution={solution} />
       ) : (

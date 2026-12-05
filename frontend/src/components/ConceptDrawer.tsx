@@ -79,7 +79,7 @@ export function ConceptDrawer({ open, onClose, card }: ConceptDrawerProps) {
                       key={value}
                       className={
                         value === card.practice.target
-                          ? 'rounded bg-pear px-1.5 py-0.5 font-semibold'
+                          ? 'rounded bg-pear px-1.5 py-0.5 font-semibold text-onpear'
                           : 'rounded bg-stone px-1.5 py-0.5'
                       }
                     >
