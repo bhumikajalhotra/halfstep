@@ -82,6 +82,13 @@ export interface ConceptCard {
   limits: { maxTurns: number; maxHints: number; maxClarifications: number };
 }
 
+export interface AttemptEntry {
+  id: string;
+  turn: number;
+  text: string;
+  kind: 'attempt' | 'solution';
+}
+
 export interface ChatItem {
   id: string;
   role: 'learner' | 'tutor';

@@ -237,12 +237,20 @@ Responses include `{ token, state, messages, summary, meta }`. `meta.degraded` m
   use the standard evidence-based summary.
 - Reduced motion is respected: the trace jumps to its final step and transitions are disabled.
 - The `Concept Card` opens a drawer so the workspace never loses its place.
-- A five-stage **roadmap** (Problem → Attempt → Revise → Replay → Review) is derived from real
-  tutoring events, not a second counter. A correct attempt opens Review immediately; a hint or
-  clarification opens Revise; an unsuccessful final turn or Show Solution opens Replay, which
-  links to Review. Stages can be skipped (Revise on a first-attempt success, Replay when no
-  solution was shown). Clicking a stage only scrolls/focuses — it never submits an attempt.
-  Turn and hint counters stay in the separate progress rail.
+- A five-stage **learning path** (Problem → Attempt → Revise → Replay → Review) lives in the
+  desktop sidebar beside a thin vertical rail, with a compact stage label and one expandable
+  panel on mobile. It is derived from real tutoring events, not a second counter. A correct
+  attempt opens Review immediately; a hint or clarification opens Revise; an unsuccessful final
+  turn or Show Solution opens Replay, which links to Review. Bypassed stages are marked
+  `Skipped` once the outcome is known; reachable future stages show `Available`. Clicking a
+  stage only scrolls or focuses the editor — it never submits, spends a turn, or changes the
+  outcome.
+- **Turn and hint counters** are plain text above the workspace, read from the same state that
+  enforces the limits: `Turn 2 of 3`, `Hints used 1 of 2`, then `Run complete · 3 turns used`.
+- **Attempt history** is a collapsed `View earlier attempts` disclosure in the workspace. It
+  lists each submitted turn in order, read-only and verbatim, labels empty turns `No text
+  submitted`, and records the Show Solution control as a `Solution request`. History is
+  in-memory for the current run only and clears on Start New Run.
 - The Review action is wired by outcome: **Replay this comparison** jumps to the trace step that
   matches the documented gap, **Practise with a fresh run** starts a new run after a successful
   revision, and **Open the absent-target rule** opens the Concept Card with the `low > high` rule

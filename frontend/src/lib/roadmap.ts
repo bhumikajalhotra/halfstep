@@ -1,10 +1,10 @@
 export type StageId = 'problem' | 'attempt' | 'revise' | 'replay' | 'review';
-export type StageStatus = 'complete' | 'active' | 'upcoming' | 'skipped';
+export type StageState = 'current' | 'visited' | 'skipped' | 'available' | 'upcoming';
 
-export interface RoadmapStage {
+export interface LearningStage {
   id: StageId;
   label: string;
-  status: StageStatus;
+  state: StageState;
   targetId: string;
   disabled: boolean;
 }
@@ -29,11 +29,19 @@ const META: Record<StageId, { label: string; targetId: string }> = {
 
 const ORDER: StageId[] = ['problem', 'attempt', 'revise', 'replay', 'review'];
 
+export const STATE_LABEL: Record<StageState, string> = {
+  current: 'Current',
+  visited: 'Visited',
+  skipped: 'Skipped',
+  available: 'Available',
+  upcoming: 'Upcoming',
+};
+
 /**
- * The roadmap is a projection of real tutoring events, not a second counter.
- * Turns and hints stay in the ProgressRail; this only describes where the run is.
+ * The learning path is a projection of real tutoring events. It never
+ * duplicates the turn/hint counters and never drives the tutoring flow.
  */
-export function deriveRoadmap({
+export function deriveStages({
   attempts,
   hints,
   clarificationUsed,
@@ -41,57 +49,59 @@ export function deriveRoadmap({
   solutionShown,
   correct,
   reviewOpened,
-}: RoadmapInput): RoadmapStage[] {
+}: RoadmapInput): LearningStage[] {
   const usedHelp = hints > 0 || clarificationUsed;
 
-  const statuses: Record<StageId, StageStatus> = {
-    problem: attempts > 0 || completed ? 'complete' : 'active',
-    attempt: 'upcoming',
+  const state: Record<StageId, StageState> = {
+    problem: attempts > 0 || completed ? 'visited' : 'current',
+    attempt: 'available',
     revise: 'upcoming',
     replay: 'upcoming',
     review: 'upcoming',
   };
 
   if (correct) {
-    statuses.attempt = 'complete';
-    statuses.revise = usedHelp ? 'complete' : 'skipped';
-    statuses.replay = 'skipped';
-    statuses.review = 'active';
+    state.attempt = attempts > 0 ? 'visited' : 'skipped';
+    state.revise = usedHelp ? 'visited' : 'skipped';
+    state.replay = 'skipped';
+    state.review = 'current';
   } else if (solutionShown) {
-    statuses.attempt = attempts > 0 ? 'complete' : 'skipped';
-    statuses.revise = usedHelp ? 'complete' : 'skipped';
-    statuses.replay = reviewOpened ? 'complete' : 'active';
-    statuses.review = reviewOpened ? 'active' : 'upcoming';
+    state.attempt = attempts > 0 ? 'visited' : 'skipped';
+    state.revise = usedHelp ? 'visited' : 'skipped';
+    state.replay = reviewOpened ? 'visited' : 'current';
+    state.review = reviewOpened ? 'current' : 'available';
   } else if (usedHelp) {
-    statuses.attempt = 'complete';
-    statuses.revise = 'active';
+    state.attempt = attempts > 0 ? 'visited' : 'upcoming';
+    state.revise = 'current';
   } else if (attempts > 0) {
-    statuses.attempt = 'active';
+    state.attempt = 'current';
   }
 
   return ORDER.map((id) => ({
     id,
     label: META[id].label,
-    status: statuses[id],
+    state: state[id],
     targetId: META[id].targetId,
     disabled:
+      state[id] === 'skipped' ||
+      state[id] === 'upcoming' ||
       (id === 'revise' && !usedHelp) ||
       (id === 'replay' && !solutionShown) ||
-      (id === 'review' && !correct && !solutionShown),
+      (id === 'review' && !completed),
   }));
 }
 
-export function activeStage(stages: RoadmapStage[]): RoadmapStage {
+export function currentStage(stages: LearningStage[]): LearningStage {
   return (
-    stages.find((stage) => stage.status === 'active') ??
-    [...stages].reverse().find((stage) => stage.status === 'complete') ??
+    stages.find((stage) => stage.state === 'current') ??
+    [...stages].reverse().find((stage) => stage.state === 'visited') ??
     stages[0]
   );
 }
 
 /**
- * Pick the replay step that matches the learner's documented gap so the Review
- * action lands on the comparison they need to see, not always step one.
+ * Pick the replay step that matches the learner's documented gap so Review
+ * lands on the comparison they need to see, not always step one.
  */
 export function relevantReplayStep(gap: string | undefined): number {
   const text = (gap ?? '').toLowerCase();

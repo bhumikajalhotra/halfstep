@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 import { relevantReplayStep } from '../lib/roadmap';
-import type { ChatItem, Summary } from '../types';
+import type { AttemptEntry, ChatItem, Summary } from '../types';
 import { ArrowRight, CheckIcon, RefreshIcon } from './icons';
 import { SplitCircle } from './SplitCircle';
 
@@ -41,16 +41,6 @@ function splitLead(text: string) {
   if (!match) return { lead: text, rest: '' };
   return { lead: match[1].trim(), rest: match[2].trim() };
 }
-
-const miniLabel = (item: ChatItem) => {
-  if (item.role === 'learner') return 'You';
-  if (item.kind === 'hint') return `Hint ${item.hintLevel ?? 1}`;
-  if (item.kind === 'clarification') return 'Clarification';
-  if (item.kind === 'feedback') return 'Feedback';
-  if (item.kind === 'redirect') return 'Tutor';
-  if (item.kind === 'notice') return 'System';
-  return 'Tutor';
-};
 
 /* ------------------------------------------------------------------ */
 /* Message cards                                                       */
@@ -161,21 +151,45 @@ function ThinkingCard() {
   );
 }
 
-function EarlierMessages({ messages }: { messages: ChatItem[] }) {
-  if (messages.length === 0) return null;
+function AttemptHistory({
+  entries,
+  completed,
+}: {
+  entries: AttemptEntry[];
+  completed: boolean;
+}) {
+  if (entries.length === 0) return null;
+
+  const hasEarlier = entries.length > 1;
+  if (!hasEarlier && !completed) return null;
 
   return (
-    <details className="rounded-md border border-aubergine/10 px-4 py-2">
+    <details className="rounded-md border border-aubergine/10 bg-card/30 px-4 py-2">
       <summary className="cursor-pointer select-none text-[12px] font-medium text-ink transition hover:text-aubergine">
-        Earlier in this run · {messages.length} {messages.length === 1 ? 'entry' : 'entries'}
+        {hasEarlier ? `View earlier attempts (${entries.length})` : 'View run history'}
       </summary>
-      <div className="mt-2.5 space-y-2 border-l border-aubergine/15 pl-3">
-        {messages.map((item) => (
-          <p key={item.id} className="line-clamp-2 text-[12px] leading-relaxed text-ink">
-            <span className="font-semibold text-aubergine/70">{miniLabel(item)}:</span> {item.content}
-          </p>
+
+      <ol className="mt-3 space-y-3 border-l border-aubergine/15 pl-3">
+        {entries.map((entry) => (
+          <li key={entry.id} className="text-[12.5px] leading-relaxed">
+            <p className="flex flex-wrap items-center gap-2 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink/70">
+              Turn {entry.turn}
+              {entry.kind === 'solution' && (
+                <span className="rounded bg-pear px-1.5 py-0.5 text-[9px] tracking-[0.1em] text-onpear">
+                  Solution request
+                </span>
+              )}
+            </p>
+            <p className="mt-1 whitespace-pre-line text-plum/80">
+              {entry.text.trim()
+                ? entry.text
+                : entry.kind === 'solution'
+                  ? 'Requested the worked solution.'
+                  : 'No text submitted'}
+            </p>
+          </li>
         ))}
-      </div>
+      </ol>
     </details>
   );
 }
@@ -190,12 +204,25 @@ interface EditorProps {
   busy: boolean;
   onSubmit: (value: string) => Promise<boolean>;
   onShowSolution: () => Promise<void>;
+  registerEditor?: (api: { focus: () => void } | null) => void;
 }
 
-function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: EditorProps) {
+function Editor({
+  attemptNumber,
+  target,
+  busy,
+  onSubmit,
+  onShowSolution,
+  registerEditor,
+}: EditorProps) {
   const [draft, setDraft] = useState('');
   const [confirming, setConfirming] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    registerEditor?.({ focus: () => textareaRef.current?.focus() });
+    return () => registerEditor?.(null);
+  }, [registerEditor]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -480,6 +507,8 @@ interface WorkspaceProps {
   onReplayStep: (step: number) => void;
   onFreshRun: () => void;
   onOpenConceptRule: () => void;
+  history: AttemptEntry[];
+  registerEditor?: (api: { focus: () => void } | null) => void;
 }
 
 export function Workspace({
@@ -494,12 +523,13 @@ export function Workspace({
   onReplayStep,
   onFreshRun,
   onOpenConceptRule,
+  history,
+  registerEditor,
 }: WorkspaceProps) {
   const greeting = messages.find((item) => item.kind === 'greeting');
   const attempts = messages.filter((item) => item.role === 'learner').map((item) => item.content);
   const lastLearnerIndex = messages.map((item) => item.role).lastIndexOf('learner');
 
-  const earlier = lastLearnerIndex > 0 ? messages.slice(0, lastLearnerIndex) : [];
   const latestLearner = lastLearnerIndex >= 0 ? messages[lastLearnerIndex] : null;
   const currentTutor =
     lastLearnerIndex >= 0
@@ -508,11 +538,11 @@ export function Workspace({
           .filter((item) => item.role === 'tutor' && item.kind !== 'solution')
       : [];
 
-  const showGreeting = !latestLearner && currentTutor.length === 0 && greeting && !busy;
+  const showGreeting = !summary && !latestLearner && currentTutor.length === 0 && greeting && !busy;
 
   return (
     <div className="space-y-2">
-      <EarlierMessages messages={earlier} />
+      <AttemptHistory entries={history} completed={Boolean(summary)} />
 
       {latestLearner && (
         <div id={summary ? 'stage-attempt' : undefined} className="scroll-mt-24">
@@ -549,6 +579,7 @@ export function Workspace({
             busy={busy}
             onSubmit={onSubmit}
             onShowSolution={onShowSolution}
+            registerEditor={registerEditor}
           />
         </div>
       )}

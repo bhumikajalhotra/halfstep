@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Checklist } from './components/Checklist';
 import { ConceptDrawer } from './components/ConceptDrawer';
-import { ProgressRail } from './components/ProgressRail';
-import { Roadmap } from './components/Roadmap';
+import { MobileLearning, PathList } from './components/LearningPath';
 import { SearchRail } from './components/SearchRail';
 import { TopBar } from './components/TopBar';
 import { Workspace } from './components/Workspace';
 import { ApiError, api } from './lib/api';
-import { deriveRoadmap, type RoadmapStage } from './lib/roadmap';
-import { applyTheme, getInitialTheme, type Theme } from './lib/theme';
 import { cn } from './lib/cn';
-import type { ChatItem, ConceptCard, RunView, Solution, Summary, TutorMessage } from './types';
+import { currentStage, deriveStages, type LearningStage } from './lib/roadmap';
+import { applyTheme, getInitialTheme, type Theme } from './lib/theme';
+import type {
+  AttemptEntry,
+  ChatItem,
+  ConceptCard,
+  RunView,
+  Solution,
+  Summary,
+  TutorMessage,
+} from './types';
 
 const toChat = (message: TutorMessage): ChatItem => ({
   id: crypto.randomUUID(),
@@ -31,7 +38,7 @@ const messageOf = (error: unknown) => {
 
 function RailSkeleton() {
   return (
-    <div className="panel graph-paper h-[126px] animate-pulse sm:h-[152px]" aria-label="Loading search rail" />
+    <div className="panel graph-paper-dark h-[126px] animate-pulse sm:h-[152px]" aria-label="Loading search rail" />
   );
 }
 
@@ -59,6 +66,13 @@ export default function App() {
   const [reviewOpened, setReviewOpened] = useState(false);
   const [replayRequest, setReplayRequest] = useState<{ step: number; nonce: number } | null>(null);
   const [conceptRuleNonce, setConceptRuleNonce] = useState(0);
+  const [solutionRequested, setSolutionRequested] = useState(false);
+  const [textSolutionId, setTextSolutionId] = useState<string | null>(null);
+
+  const editorApi = useRef<{ focus: () => void } | null>(null);
+  const registerEditor = useCallback((apiRef: { focus: () => void } | null) => {
+    editorApi.current = apiRef;
+  }, []);
 
   const start = useCallback(async () => {
     setStarting(true);
@@ -68,6 +82,8 @@ export default function App() {
     setReviewOpened(false);
     setReplayRequest(null);
     setConceptRuleNonce(0);
+    setSolutionRequested(false);
+    setTextSolutionId(null);
     try {
       const [cardData, run] = await Promise.all([api.card(), api.start()]);
       setCard(cardData);
@@ -103,6 +119,7 @@ export default function App() {
 
     try {
       const result = await api.message(token, text);
+      if (result.meta?.guarded === 'solution_request') setTextSolutionId(optimisticId);
       setToken(result.token);
       setView(result.state);
       setSummary(result.summary);
@@ -123,6 +140,7 @@ export default function App() {
     setError(null);
     try {
       const result = await api.solution(token);
+      setSolutionRequested(true);
       setToken(result.token);
       setView(result.state);
       setSummary(result.summary);
@@ -136,22 +154,57 @@ export default function App() {
 
   const solution = (messages.find((item) => item.solution)?.solution ?? null) as Solution | null;
   const completed = view?.status === 'completed';
-  const checklistComplete = Boolean(summary) && summary?.label !== 'Getting Started';
   const attempts = messages.filter((item) => item.role === 'learner').length;
   const correct = Boolean(summary) && summary?.label !== 'Getting Started';
-  const roadmap = deriveRoadmap({
+  const hintsUsed = view?.hints ?? 0;
+  const turnsUsed = view?.turn ?? 0;
+  const currentTurn = completed ? turnsUsed : Math.min(turnsUsed + 1, 3);
+
+  const learnerHistory: AttemptEntry[] = messages
+    .filter((item) => item.role === 'learner')
+    .map((item, index) => ({
+      id: item.id,
+      turn: index + 1,
+      text: item.content,
+      kind: item.id === textSolutionId ? ('solution' as const) : ('attempt' as const),
+    }));
+
+  const history: AttemptEntry[] = solutionRequested
+    ? [
+        ...learnerHistory,
+        {
+          id: 'solution-request',
+          turn: learnerHistory.length + 1,
+          text: '',
+          kind: 'solution' as const,
+        },
+      ]
+    : learnerHistory;
+
+  const stages = deriveStages({
     attempts,
-    hints: view?.hints ?? 0,
+    hints: hintsUsed,
     clarificationUsed: Boolean(view?.clarificationUsed),
     completed: Boolean(completed),
     solutionShown: Boolean(solution),
     correct,
     reviewOpened,
   });
-  const reviewStage = roadmap.find((stage) => stage.id === 'review') ?? roadmap[0];
+  const reviewStage = stages.find((stage) => stage.id === 'review') ?? currentStage(stages);
 
-  const navigateStage = (stage: RoadmapStage) => {
+  const navigateStage = (stage: LearningStage) => {
+    if (stage.id === 'attempt' && editorApi.current) {
+      editorApi.current.focus();
+      return;
+    }
+
+    if (stage.id === 'problem' && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const panel = document.getElementById('mobile-learning') as HTMLDetailsElement | null;
+      if (panel) panel.open = true;
+    }
+
     if (stage.id === 'review') setReviewOpened(true);
+
     requestAnimationFrame(() => {
       document.getElementById(stage.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -170,7 +223,6 @@ export default function App() {
     setConceptRuleNonce((current) => current + 1);
   };
 
-
   return (
     <div className="paper-grain min-h-dvh bg-paper">
       <TopBar
@@ -181,7 +233,7 @@ export default function App() {
 
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-14 pt-5 sm:px-6 lg:px-8">
         <div id="stage-problem" className="scroll-mt-24">
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
             <div>
               <h1 className="text-[40px] font-semibold leading-[1.0] tracking-[-0.02em] sm:text-[52px]">
                 Trace Binary Search
@@ -191,27 +243,19 @@ export default function App() {
               </p>
             </div>
 
-            <div className="pb-1">
-              <ProgressRail
-                turn={view?.turn ?? 0}
-                hints={view?.hints ?? 0}
-                completed={Boolean(completed)}
-              />
+            <div className="flex flex-col gap-0.5 text-[12.5px] lg:items-end lg:text-right">
+              <p className="tnum font-medium text-aubergine">
+                {completed
+                  ? `Run complete · ${turnsUsed} ${turnsUsed === 1 ? 'turn' : 'turns'} used`
+                  : `Turn ${currentTurn} of 3`}
+              </p>
+              <p className="tnum text-ink">Hints used {hintsUsed} of 2</p>
+              {view?.clarificationUsed && <p className="tnum text-ink">Clarification used</p>}
             </div>
           </div>
         </div>
 
-        <div className="mt-3">
-          <Roadmap stages={roadmap} onNavigate={navigateStage} />
-        </div>
-
-        <div
-          id="search-rail"
-          className={cn(
-            'mt-3 scroll-mt-24',
-            !solution && 'lg:sticky lg:top-[68px] lg:z-20 lg:bg-paper lg:pb-3'
-          )}
-        >
+        <div id="search-rail" className="mt-4 scroll-mt-24">
           {card ? (
             <SearchRail
               practice={card.practice}
@@ -240,20 +284,37 @@ export default function App() {
           </div>
         )}
 
-        <div className="mt-4 grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-7">
-          <div>
-            {card ? (
+        <div className="mt-5 grid items-start gap-6 lg:grid-cols-[252px_minmax(0,1fr)] lg:gap-7">
+          <aside className="hidden lg:block">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink">
+              Learning path
+            </p>
+            <div className="mt-3">
+              <PathList stages={stages} onNavigate={navigateStage} />
+            </div>
+
+            <div className="mt-7 border-t border-aubergine/15 pt-5">
+              {card ? (
+                <Checklist
+                  onPick={(text) => void send(text)}
+                  disabled={busy || Boolean(completed) || starting}
+                />
+              ) : (
+                <div className="h-64 animate-pulse rounded-xl border border-aubergine/10 bg-card/50" />
+              )}
+            </div>
+          </aside>
+
+          {card && (
+            <MobileLearning stages={stages} onNavigate={navigateStage}>
               <Checklist
-                complete={checklistComplete}
                 onPick={(text) => void send(text)}
                 disabled={busy || Boolean(completed) || starting}
               />
-            ) : (
-              <div className="h-64 animate-pulse rounded-xl border border-aubergine/10 bg-card/50" />
-            )}
-          </div>
+            </MobileLearning>
+          )}
 
-          <div>
+          <div className={cn('min-w-0', starting && 'opacity-100')}>
             {starting || !view ? (
               <WorkspaceSkeleton />
             ) : (
@@ -270,6 +331,8 @@ export default function App() {
                 onReplayStep={openReplayStep}
                 onFreshRun={() => void start()}
                 onOpenConceptRule={openConceptRule}
+                history={history}
+                registerEditor={registerEditor}
               />
             )}
           </div>
