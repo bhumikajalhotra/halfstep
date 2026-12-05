@@ -6,6 +6,8 @@ Two routes, one learning companion for the official **Binary Search** exercise:
   **Start Practice** / **Continue Practice**.
 - **`/practice`** — the exercise itself: prose, live structured trace, optional code,
   a persistent trace inspector, compare attempts, and a review summary.
+  **`/practice?demo=1`** adds a presentation-only “Load demo input” picker that fills the
+  editor with one of six scenarios; it never submits, calls the model, or consumes a turn.
 
 No login, profile, or archive. Everything a judge needs is on the practice screen.
 
