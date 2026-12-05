@@ -33,23 +33,29 @@ export function traceHasContent(trace: TraceDraft): boolean {
   );
 }
 
-export function parseIndex(value: string): number | null {
+export function parseIndex(value: string, max = 10_000): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   const number = Number(trimmed);
-  if (!Number.isInteger(number) || number < 0 || number > 8) return null;
+  if (!Number.isInteger(number) || number < 0 || number > max) return null;
   return number;
 }
 
-export function rowMid(row: TraceRow | null | undefined): number | null {
+export function rowMid(
+  row: TraceRow | null | undefined,
+  max = 10_000
+): number | null {
   if (!row) return null;
-  return parseIndex(row.mid);
+  return parseIndex(row.mid, max);
 }
 
-export function rowBounds(row: TraceRow | null | undefined): { low: number; high: number } | null {
+export function rowBounds(
+  row: TraceRow | null | undefined,
+  max = 10_000
+): { low: number; high: number } | null {
   if (!row) return null;
-  const low = parseIndex(row.low);
-  const high = parseIndex(row.high);
+  const low = parseIndex(row.low, max);
+  const high = parseIndex(row.high, max);
   if (low === null || high === null || low > high) return null;
   return { low, high };
 }

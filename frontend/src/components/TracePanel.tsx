@@ -7,11 +7,11 @@ import {
   rowBounds,
   selectedRow,
 } from '../lib/trace';
-import type { ConceptCard, Submission, TraceDraft, TraceRow } from '../types';
+import type { Exercise, Submission, TraceDraft, TraceRow } from '../types';
 import type { Solution } from '../types';
 import { WorkedReplay } from './WorkedReplay';
 
-type Practice = ConceptCard['practice'];
+type Practice = Exercise;
 function ArrayBoard({
   practice,
   mid,
@@ -29,8 +29,26 @@ function ArrayBoard({
 }) {
   const count = practice.array.length;
 
+  if (count === 0) {
+    return (
+      <div className="rounded-md border border-dashed border-aubergine/25 px-3.5 py-5 text-center">
+        <p className="font-mono text-[12px] text-aubergine">Empty array</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-ink">
+          low = 0 and high = −1, so the loop fails immediately. Target {practice.target} is absent
+          after zero inspections.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative pt-9">
+    <div
+      className="relative pt-9"
+      style={{
+        maxWidth: count <= 4 ? `${count * 72}px` : undefined,
+        marginInline: 'auto',
+      }}
+    >
       {marker && mid !== null && (
         <div
           className="absolute top-0 z-10 text-center"
@@ -43,7 +61,10 @@ function ArrayBoard({
         </div>
       )}
 
-      <div className="grid grid-cols-9 gap-1.5">
+      <div
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
         {practice.array.map((value, index) => {
           const isMid = mid === index;
           const dimmed = dimRange ? index < dimRange.low || index > dimRange.high : false;
@@ -52,7 +73,8 @@ function ArrayBoard({
             <div
               key={index}
               className={cn(
-                'grid h-11 place-items-center rounded-md border border-line bg-card font-mono text-[16px] text-aubergine transition-all duration-500 sm:h-14 sm:text-[21px]',
+                'grid h-11 place-items-center rounded-md border border-line bg-card font-mono text-aubergine transition-all duration-500 sm:h-14',
+                count > 9 ? 'text-[12px] sm:text-[15px]' : 'text-[16px] sm:text-[21px]',
                 isMid && 'border-[#E58A4F] bg-pear/20 ring-1 ring-[#E58A4F]/40',
                 found && isMid && 'bg-pear text-onpear ring-[#C56A2E]',
                 dimmed && 'opacity-30'
@@ -85,7 +107,10 @@ function ArrayBoard({
         </div>
       )}
 
-      <div className="mt-2 grid grid-cols-9 gap-1.5">
+      <div
+        className="mt-2 grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+      >
         {practice.array.map((_, index) => (
           <span
             key={index}
@@ -268,8 +293,9 @@ function YourTrace({
   const rows = source.rows;
   const current = selectedRow(rows, selectedId);
   const currentIndex = current ? rows.findIndex((row) => row.id === current.id) : -1;
-  const mid = parseIndex(current?.mid ?? '');
-  const bounds = rowBounds(current);
+  const maxIndex = Math.max(0, practice.array.length - 1);
+  const mid = parseIndex(current?.mid ?? '', maxIndex);
+  const bounds = rowBounds(current, maxIndex);
 
   const update = (patch: Partial<TraceRow>) => {
     if (!current) return;

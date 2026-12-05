@@ -9,18 +9,52 @@ export type MessageKind =
   | 'solution'
   | 'notice';
 
+export type TopicId = 'midpoint' | 'boundary' | 'edges' | 'missing';
+export type ExerciseTopic = TopicId | 'custom' | 'original';
+export type ExerciseKind = 'original' | 'generated' | 'custom';
+export type RevealPolicy = 'immediate' | 'guided';
+
+export interface Exercise {
+  id: string;
+  kind: ExerciseKind;
+  topic: ExerciseTopic;
+  topicLabel: string;
+  prompt: string;
+  array: number[];
+  target: number;
+  requiredElements: string[];
+  revealPolicy: RevealPolicy;
+  signature: string;
+}
+
+export interface Topic {
+  id: TopicId;
+  label: string;
+  description: string;
+}
+
 export interface SolutionIteration {
   iteration: number;
   low: number;
   high: number;
   mid: number;
   value: number;
+  comparison: 'less' | 'greater' | 'equal';
+  newLow: number | null;
+  newHigh: number | null;
+  found: boolean;
   decision: string;
 }
 
 export interface Solution {
   iterations: SolutionIteration[];
-  final: { target: number; index: number; inspected: number; successful: boolean };
+  final: {
+    low: number;
+    high: number;
+    index: number | null;
+    inspected: number;
+    successful: boolean;
+  };
   why: string;
 }
 
@@ -44,6 +78,9 @@ export interface RunView {
   solutionShown: boolean;
   status: 'active' | 'completed';
   label: UnderstandingLabel | null;
+  exercise: Exercise;
+  revealPolicy: RevealPolicy;
+  attemptEligible: boolean;
 }
 
 export interface Summary {
@@ -73,12 +110,9 @@ export interface ConceptCard {
   title: string;
   objective: string;
   sections: ConceptSection[];
-  practice: {
-    array: number[];
-    target: number;
-    prompt: string;
-    requiredElements: string[];
-  };
+  practice: Exercise;
+  topics: Topic[];
+  original: Exercise;
   limits: { maxTurns: number; maxHints: number; maxClarifications: number };
 }
 
@@ -128,6 +162,12 @@ export interface Submission {
   inspected: string;
   code: CodeDraft | null;
   kind: 'attempt' | 'solution';
+}
+
+export interface DemoPreset {
+  key: string;
+  label: string;
+  text: string;
 }
 
 /* ---------------------------- Preferences ---------------------------- */

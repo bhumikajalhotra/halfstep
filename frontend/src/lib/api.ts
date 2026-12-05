@@ -2,6 +2,8 @@ import type {
   CodeDraft,
   CodeLanguage,
   ConceptCard,
+  DemoPreset,
+  Exercise,
   RunView,
   TraceDraft,
   TurnResponse,
@@ -71,11 +73,31 @@ export interface ConvertResponse {
   message?: string;
 }
 
+export type StartPayload =
+  | { mode?: 'original' }
+  | { mode: 'generated'; topic: string; exclude?: string[] }
+  | { mode: 'custom'; array: number[]; target: number; prompt: string }
+  | { mode: 'retry'; exercise: Exercise };
+
+export interface DemoInputsResponse {
+  presets: DemoPreset[];
+}
+
 export const api = {
   card: () => request<ConceptCard>('/api/concept-card'),
   health: () => request<Health>('/api/health'),
 
-  start: () => request<TurnResponse>('/api/run', { method: 'POST', body: '{}' }),
+  start: (payload: StartPayload = { mode: 'original' }) =>
+    request<TurnResponse>('/api/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  demoInputs: (token: string) =>
+    request<DemoInputsResponse>('/api/run/demo-inputs', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
 
   message: (payload: MessagePayload) =>
     request<TurnResponse>('/api/run/message', {

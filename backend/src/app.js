@@ -3,6 +3,13 @@ import cors from 'cors';
 import { getConfig } from './config.js';
 import { conceptCardForClient } from './conceptCard.js';
 import { CODE_LANGUAGES, convertCode } from './converter.js';
+import {
+  ORIGINAL_EXERCISE,
+  createCustomExercise,
+  demoInputsFor,
+  generateExercise,
+  rebuildExercise,
+} from './exercise.js';
 import { handleMessage, handleSolution, startRun } from './flow.js';
 import { askTutor } from './gemini.js';
 import { publicState, signState, verifyState } from './state.js';
@@ -68,13 +75,49 @@ export function createApp({ ai = askTutor, convert = convertCode } = {}) {
   });
 
   app.post('/api/run', rateLimit, (req, res) => {
-    const { state, messages } = startRun();
-    res.json({
-      token: signState(state),
-      state: publicState(state),
-      messages,
-      summary: null,
-    });
+    const body = req.body || {};
+    const mode = body.mode || 'original';
+
+    try {
+      let exercise;
+
+      if (mode === 'generated') {
+        const exclude = Array.isArray(body.exclude) ? body.exclude : [];
+        exercise = generateExercise(body.topic, { exclude });
+      } else if (mode === 'custom') {
+        exercise = createCustomExercise(body);
+      } else if (mode === 'retry') {
+        exercise = rebuildExercise(body.exercise);
+      } else if (mode === 'original') {
+        exercise = ORIGINAL_EXERCISE;
+      } else {
+        return res.status(400).json({
+          error: 'bad_mode',
+          message: 'Choose how this practice run should start.',
+        });
+      }
+
+      const { state, messages } = startRun(exercise);
+      return res.json({
+        token: signState(state),
+        state: publicState(state),
+        messages,
+        summary: null,
+      });
+    } catch (err) {
+      if (err?.status === 400) {
+        return res.status(400).json({
+          error: 'invalid_exercise',
+          field: err.field || '',
+          message: err.message,
+        });
+      }
+      console.error('[halfstep] could not start run:', err?.message || err);
+      return res.status(500).json({
+        error: 'generation_failed',
+        message: 'Could not prepare that question. Please try again.',
+      });
+    }
   });
 
   app.post('/api/run/state', rateLimit, (req, res) => {
@@ -148,10 +191,19 @@ export function createApp({ ai = askTutor, convert = convertCode } = {}) {
       });
     } catch (err) {
       if (err?.status === 409) {
-        return res.status(409).json({ error: 'run_complete', message: err.message });
+        return res.status(409).json({
+          error: err.code === 'reveal_locked' ? 'reveal_locked' : 'run_complete',
+          message: err.message,
+        });
       }
       return res.status(500).json({ error: 'server_error', message: 'Something went wrong.' });
     }
+  });
+
+  app.post('/api/run/demo-inputs', rateLimit, (req, res) => {
+    const state = loadState(req, res);
+    if (!state) return;
+    return res.json({ presets: demoInputsFor(state.exercise) });
   });
 
   app.post('/api/convert', rateLimit, async (req, res) => {

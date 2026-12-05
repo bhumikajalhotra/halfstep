@@ -50,9 +50,12 @@ test('public state never exposes the hidden history', () => {
     history: [{ role: 'tutor', content: 'secret hidden prompt' }],
   });
   assert.deepEqual(Object.keys(view).sort(), [
+    'attemptEligible',
     'clarificationUsed',
+    'exercise',
     'hints',
     'label',
+    'revealPolicy',
     'runId',
     'solutionShown',
     'status',

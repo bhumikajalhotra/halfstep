@@ -49,7 +49,7 @@ export function Landing({ navigate, theme, onToggleTheme, onOpenConcept }: Landi
 
   const start = () => {
     clearSession();
-    navigate('/practice');
+    navigate('/topics');
   };
 
   return (
@@ -104,7 +104,7 @@ export function Landing({ navigate, theme, onToggleTheme, onOpenConcept }: Landi
 
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <a
-                href="/practice"
+                href="/topics"
                 onClick={(event) => {
                   event.preventDefault();
                   start();

@@ -5,9 +5,11 @@ import type {
   Submission,
   Summary,
   TraceDraft,
+  TurnResponse,
 } from '../types';
 
 const KEY = 'halfstep-session-v2';
+const PENDING_KEY = 'halfstep-pending-run-v1';
 const MAX_AGE = 3 * 60 * 60 * 1000;
 
 export interface StoredSession {
@@ -60,8 +62,31 @@ export function saveSession(session: Omit<StoredSession, 'version' | 'savedAt'>)
 export function clearSession() {
   try {
     sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(PENDING_KEY);
   } catch {
     /* ignore */
+  }
+}
+
+/** Hand a freshly created run to the Practice page without a second round trip. */
+export function savePendingRun(run: TurnResponse) {
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(run));
+  } catch {
+    /* storage full or disabled — Practice will start from the API instead */
+  }
+}
+
+export function takePendingRun(): TurnResponse | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(PENDING_KEY);
+    const parsed = JSON.parse(raw) as TurnResponse;
+    if (!parsed?.token || !parsed?.state?.exercise) return null;
+    return parsed;
+  } catch {
+    return null;
   }
 }
 

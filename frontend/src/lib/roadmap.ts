@@ -98,16 +98,3 @@ export function currentStage(stages: LearningStage[]): LearningStage {
     stages[0]
   );
 }
-
-/**
- * Pick the replay step that matches the learner's documented gap so Review
- * lands on the comparison they need to see, not always step one.
- */
-export function relevantReplayStep(gap: string | undefined): number {
-  const text = (gap ?? '').toLowerCase();
-
-  // Indices in the detailed official replay (17 steps).
-  if (/final|index|inspect|elements|count/.test(text)) return 16;
-  if (/second|later|remaining|iteration 2/.test(text)) return 10;
-  return 5;
-}

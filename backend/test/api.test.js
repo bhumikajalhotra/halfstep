@@ -166,3 +166,100 @@ test('converter validates input and returns only translated code', async () => {
     async () => ({ code: 'for i in range(n):\n    pass' })
   );
 });
+
+test('generated runs carry a validated exercise and guided reveal policy', async () => {
+  await withServer(aiOk, async (base) => {
+    const res = await post(base, '/api/run', { mode: 'generated', topic: 'boundary' });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.state.exercise.topic, 'boundary');
+    assert.equal(body.state.revealPolicy, 'guided');
+    assert.equal(body.state.attemptEligible, false);
+    assert.ok(body.state.exercise.id.startsWith('ex_'));
+    assert.ok(Array.isArray(body.state.exercise.array));
+    assert.equal(JSON.stringify(body).includes('"solution"'), false, 'hidden trace must not leak');
+
+    const restored = await (await post(base, '/api/run/state', { token: body.token })).json();
+    assert.equal(restored.state.exercise.id, body.state.exercise.id);
+    assert.equal(restored.state.revealPolicy, 'guided');
+  });
+});
+
+test('custom runs reject unsorted input with a clear field error', async () => {
+  await withServer(aiOk, async (base) => {
+    const res = await post(base, '/api/run', {
+      mode: 'custom',
+      array: [5, 2, 9],
+      target: 9,
+      prompt: 'Trace it.',
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body.error, 'invalid_exercise');
+    assert.equal(body.field, 'array');
+    assert.match(body.message, /ascending order/i);
+  });
+});
+
+test('custom and retry runs preserve the active question', async () => {
+  await withServer(aiOk, async (base) => {
+    const created = await (
+      await post(base, '/api/run', {
+        mode: 'custom',
+        array: [2, 5, 9, 14],
+        target: 14,
+        prompt: 'Trace how the search finds 14.',
+      })
+    ).json();
+    assert.equal(created.state.exercise.array.length, 4);
+    assert.equal(created.state.exercise.target, 14);
+
+    const retry = await (
+      await post(base, '/api/run', { mode: 'retry', exercise: created.state.exercise })
+    ).json();
+    assert.equal(retry.state.exercise.id, created.state.exercise.id);
+    assert.deepEqual(retry.state.exercise.array, [2, 5, 9, 14]);
+    assert.equal(retry.state.turn, 0);
+    assert.equal(retry.state.attemptEligible, false);
+  });
+});
+
+test('Show Solution is rejected before a genuine guided attempt', async () => {
+  await withServer(aiOk, async (base) => {
+    const created = await (
+      await post(base, '/api/run', {
+        mode: 'custom',
+        array: [2, 5, 9, 14],
+        target: 14,
+        prompt: 'Trace it.',
+      })
+    ).json();
+
+    const res = await post(base, '/api/run/solution', { token: created.token });
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.error, 'reveal_locked');
+    assert.match(body.message, /try the question once/i);
+  });
+});
+
+test('demo inputs use the active question and stay out of normal state', async () => {
+  await withServer(aiOk, async (base) => {
+    const created = await (
+      await post(base, '/api/run', {
+        mode: 'custom',
+        array: [2, 5, 9, 14],
+        target: 7,
+        prompt: 'Explain why 7 is absent.',
+      })
+    ).json();
+    assert.equal(created.state.demoInputs, undefined);
+
+    const res = await post(base, '/api/run/demo-inputs', { token: created.token });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.presets.length, 6);
+    assert.match(body.presets.find((p) => p.key === 'complete').text, /target is absent/i);
+    assert.match(body.presets.find((p) => p.key === 'linear').text, /2, 5, 9, 14/);
+  });
+});

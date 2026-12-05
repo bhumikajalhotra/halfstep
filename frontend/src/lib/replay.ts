@@ -1,4 +1,4 @@
-import type { ConceptCard, Solution } from '../types';
+import type { Exercise, Solution } from '../types';
 
 export type ReplayKind =
   | 'init-low'
@@ -9,7 +9,8 @@ export type ReplayKind =
   | 'compare'
   | 'action-low'
   | 'action-high'
-  | 'found';
+  | 'found'
+  | 'absent';
 
 export interface ReplayStep {
   id: string;
@@ -277,6 +278,29 @@ const TEMPLATES: Record<string, Templates> = {
   Urdu: URDU,
 };
 
+const ABSENT: Record<string, TextFn> = {
+  English: ({ low, high, inspected }) =>
+    `The range is empty because low (${low}) is greater than high (${high}). The loop stops and the target is absent after ${inspected} middle ${
+      inspected === 1 ? 'element was' : 'elements were'
+    } inspected.`,
+  Hindi: ({ low, high, inspected }) =>
+    `रेंज खाली है क्योंकि low (${low}) high (${high}) से बड़ा है। लूप रुक जाता है और ${inspected} मिड एलिमेंट देखने के बाद टारगेट अनुपस्थित है।`,
+  Hinglish: ({ low, high, inspected }) =>
+    `Range khaali hai kyunki low (${low}) high (${high}) se bada hai. Loop ruk jaata hai aur ${inspected} middle elements dekhne ke baad target absent hai.`,
+  Kannada: ({ low, high, inspected }) =>
+    `low (${low}) high (${high}) ಗಿಂತ ದೊಡ್ಡದಾಗಿರುವುದರಿಂದ ವ್ಯಾಪ್ತಿ ಖಾಲಿಯಾಗಿದೆ. ಲೂಪ್ ನಿಲ್ಲುತ್ತದೆ ಮತ್ತು ${inspected} ಮಧ್ಯ ಅಂಶಗಳ ನಂತರ ಗುರಿ ಇಲ್ಲ.`,
+  Tamil: ({ low, high, inspected }) =>
+    `low (${low}) high (${high})-ஐ விட பெரியதால் வரம்பு காலியாக உள்ளது. லூப் நிற்கிறது; ${inspected} நடு உறுப்புகளுக்குப் பிறகு இலக்கு இல்லை.`,
+  Telugu: ({ low, high, inspected }) =>
+    `low (${low}) high (${high}) కంటే పెద్దది కాబట్టి పరిధి ఖాళీగా ఉంది. లూప్ ఆగుతుంది; ${inspected} మధ్య మూలకాల తర్వాత లక్ష్యం లేదు.`,
+  Marathi: ({ low, high, inspected }) =>
+    `low (${low}) high (${high}) पेक्षा मोठा असल्याने रेंज रिकामी आहे. लूप थांबतो आणि ${inspected} मधल्या घटकांनंतर टार्गेट नाही.`,
+  Bengali: ({ low, high, inspected }) =>
+    `low (${low}) high (${high})-এর চেয়ে বড় হওয়ায় রেঞ্জ খালি। লুপ থামে এবং ${inspected}টি মধ্যভাগের উপাদান দেখার পরে লক্ষ্য অনুপস্থিত।`,
+  Urdu: ({ low, high, inspected }) =>
+    `low (${low}) high (${high}) سے بڑا ہے، اس لیے رینج خالی ہے۔ لوپ رک جاتا ہے اور ${inspected} درمیانی عناصر کے بعد ہدف موجود نہیں۔`,
+};
+
 export function replayExplanation(
   step: ReplayStep,
   language: string,
@@ -315,15 +339,14 @@ export function replayExplanation(
       return templates.actionHigh(params);
     case 'found':
       return templates.found(params);
+    case 'absent':
+      return (ABSENT[language] ?? ABSENT.English)(params);
     default:
       return '';
   }
 }
 
-export function buildReplaySteps(
-  practice: ConceptCard['practice'],
-  solution: Solution
-): ReplayStep[] {
+export function buildReplaySteps(practice: Exercise, solution: Solution): ReplayStep[] {
   const n = practice.array.length;
   const target = practice.target;
   const last = n - 1;
@@ -481,6 +504,24 @@ export function buildReplaySteps(
         found: true,
       });
     }
+  }
+
+  if (!solution.final.successful) {
+    steps.push({
+      id: 'absent',
+      kind: 'absent',
+      iteration: solution.iterations.length + 1,
+      title: 'Final loop check',
+      calculation: `low > high → ${solution.final.low} > ${solution.final.high}`,
+      low: solution.final.low,
+      high: solution.final.high,
+      mid: null,
+      value: null,
+      inspected: solution.final.inspected,
+      liveLow: solution.final.low,
+      liveHigh: solution.final.high,
+      found: false,
+    });
   }
 
   return steps;

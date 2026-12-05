@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '../lib/cn';
 import { buildReplaySteps, replayExplanation } from '../lib/replay';
-import type { ConceptCard, Solution } from '../types';
+import type { Exercise, Solution } from '../types';
 import { CheckIcon, ChevronLeft, ChevronRight } from './icons';
 
 interface WorkedReplayProps {
-  practice: ConceptCard['practice'];
+  practice: Exercise;
   solution: Solution;
   replyLanguage: string;
   jumpTo?: { step: number; nonce: number } | null;
@@ -68,20 +68,25 @@ export function WorkedReplay({
     .map((value, position) => ({ value, position }))
     .filter((entry) => entry.value.kind === 'condition');
   const foundStep = steps.find((value) => value.kind === 'found');
+  const absentStep = steps.find((value) => value.kind === 'absent');
+  const terminalStep = foundStep ?? absentStep;
 
   const jumpPoints = [
     { label: 'Start', position: 0, active: step.iteration === 0 },
     ...conditionSteps.map((entry) => ({
       label: `Iteration ${entry.value.iteration}`,
       position: entry.position,
-      active: step.iteration === entry.value.iteration && step.kind !== 'found',
+      active:
+        step.iteration === entry.value.iteration &&
+        step.kind !== 'found' &&
+        step.kind !== 'absent',
     })),
-    ...(foundStep
+    ...(terminalStep
       ? [
           {
-            label: 'Found',
-            position: steps.indexOf(foundStep),
-            active: step.kind === 'found',
+            label: foundStep ? 'Found' : 'Not found',
+            position: steps.indexOf(terminalStep),
+            active: step.kind === 'found' || step.kind === 'absent',
           },
         ]
       : []),
@@ -118,7 +123,13 @@ export function WorkedReplay({
         </span>
       </div>
 
-      <div className="relative mt-3 pt-8">
+      <div
+        className="relative mt-3 pt-8"
+        style={{
+          maxWidth: practice.array.length <= 4 ? `${practice.array.length * 72}px` : undefined,
+          marginInline: 'auto',
+        }}
+      >
         <div className="mb-2 flex items-center justify-between">
           <p className="text-[9.5px] uppercase tracking-[0.14em] text-ink">Indexed array</p>
           <span
@@ -133,7 +144,16 @@ export function WorkedReplay({
           </span>
         </div>
 
-        <div className="grid grid-cols-9 gap-1.5">
+        {practice.array.length === 0 ? (
+          <div className="rounded-md border border-dashed border-aubergine/25 px-3.5 py-4 text-center text-[12.5px] text-ink">
+            Empty array — the first loop check fails before any midpoint.
+          </div>
+        ) : (
+          <>
+        <div
+          className="grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${practice.array.length}, minmax(0, 1fr))` }}
+        >
           {practice.array.map((value, position) => {
             const isMid = step.mid === position;
             const isDimmed = position < step.liveLow || position > step.liveHigh;
@@ -162,7 +182,10 @@ export function WorkedReplay({
           })}
         </div>
 
-        <div className="mt-1 grid grid-cols-9 gap-1.5">
+        <div
+          className="mt-1 grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${practice.array.length}, minmax(0, 1fr))` }}
+        >
           {practice.array.map((_, position) => (
             <span
               key={position}
@@ -176,7 +199,10 @@ export function WorkedReplay({
           ))}
         </div>
 
-        <div className="mt-0.5 grid grid-cols-9 gap-1.5">
+        <div
+          className="mt-0.5 grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${practice.array.length}, minmax(0, 1fr))` }}
+        >
           {practice.array.map((_, position) => {
             const isLow = step.low === position;
             const isHigh = step.high === position;
@@ -192,6 +218,8 @@ export function WorkedReplay({
             );
           })}
         </div>
+          </>
+        )}
       </div>
 
       <div
@@ -227,6 +255,16 @@ export function WorkedReplay({
           <p className="text-[12.5px] font-semibold">
             Found at index {solution.final.index} · {solution.final.inspected} middle elements
             inspected.
+          </p>
+        </div>
+      )}
+
+      {step.kind === 'absent' && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-aubergine/25 bg-lilac/70 px-3 py-2 text-aubergine">
+          <CheckIcon className="h-4 w-4" />
+          <p className="text-[12.5px] font-semibold">
+            Target absent · low = {solution.final.low} &gt; high = {solution.final.high} ·{' '}
+            {solution.final.inspected} middle elements inspected.
           </p>
         </div>
       )}
@@ -272,8 +310,12 @@ export function WorkedReplay({
         <div className="mt-2 overflow-x-auto rounded-md border border-line">
           <table className="w-full min-w-[520px] border-collapse text-left">
             <caption className="sr-only">
-              Official Binary Search trace for target {target}: three iterations, found at index{' '}
-              {solution.final.index}.
+              Binary Search trace for target {target}: {solution.iterations.length}{' '}
+              {solution.iterations.length === 1 ? 'iteration' : 'iterations'},{' '}
+              {solution.final.successful
+                ? `found at index ${solution.final.index}`
+                : `absent because low ${solution.final.low} is greater than high ${solution.final.high}`}
+              .
             </caption>
             <thead>
               <tr className="border-b border-line text-[9.5px] uppercase tracking-[0.1em] text-ink">
@@ -296,6 +338,18 @@ export function WorkedReplay({
                   <td className="px-2 py-1.5 font-sans text-[10.5px] text-ink">{row.decision}</td>
                 </tr>
               ))}
+              {!solution.final.successful && (
+                <tr className="border-b border-line/60 last:border-0 bg-lilac/40">
+                  <td className="px-2 py-1.5 text-ink">{solution.iterations.length + 1}</td>
+                  <td className="px-2 py-1.5">{solution.final.low}</td>
+                  <td className="px-2 py-1.5">{solution.final.high}</td>
+                  <td className="px-2 py-1.5">—</td>
+                  <td className="px-2 py-1.5">—</td>
+                  <td className="px-2 py-1.5 font-sans text-[10.5px] text-ink">
+                    low &gt; high — target absent
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { cn } from '../lib/cn';
-import type { ConceptCard } from '../types';
+import type { ConceptCard, Exercise } from '../types';
 import { Pebble } from './Pebble';
 import { XIcon } from './icons';
 
@@ -8,10 +8,17 @@ interface ConceptDrawerProps {
   open: boolean;
   onClose: () => void;
   card: ConceptCard | null;
+  practice?: Exercise | null;
   highlightRule?: number;
 }
 
-export function ConceptDrawer({ open, onClose, card, highlightRule = 0 }: ConceptDrawerProps) {
+export function ConceptDrawer({
+  open,
+  onClose,
+  card,
+  practice,
+  highlightRule = 0,
+}: ConceptDrawerProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -91,24 +98,43 @@ export function ConceptDrawer({ open, onClose, card, highlightRule = 0 }: Concep
             <>
               <p className="text-[14px] leading-relaxed text-ink">{card.objective}</p>
 
-              <div className="mt-5 rounded-lg border border-aubergine/15 bg-card p-4">
-                <p className="eyebrow">Practice problem</p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[12.5px] text-aubergine">
-                  {card.practice.array.map((value) => (
-                    <span
-                      key={value}
-                      className={
-                        value === card.practice.target
-                          ? 'rounded bg-pear px-1.5 py-0.5 font-semibold text-onpear'
-                          : 'rounded bg-stone px-1.5 py-0.5'
-                      }
-                    >
-                      {value}
-                    </span>
-                  ))}
-                  <span className="ml-1 text-ink">target {card.practice.target}</span>
-                </div>
-              </div>
+              {(() => {
+                const active = practice ?? card.practice;
+                return (
+                  <div className="mt-5 rounded-lg border border-aubergine/15 bg-card p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="eyebrow">Practice problem</p>
+                      <span className="chip bg-lilac/70 text-[10px] text-aubergine">
+                        {active.topicLabel}
+                      </span>
+                    </div>
+                    <p className="mt-2 font-serif text-[15px] leading-snug text-aubergine">
+                      {active.prompt}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[12.5px] text-aubergine">
+                      {active.array.length === 0 ? (
+                        <span className="rounded bg-stone px-1.5 py-0.5 italic text-ink">
+                          empty array
+                        </span>
+                      ) : (
+                        active.array.map((value, index) => (
+                          <span
+                            key={`${value}-${index}`}
+                            className={
+                              value === active.target
+                                ? 'rounded bg-pear px-1.5 py-0.5 font-semibold text-onpear'
+                                : 'rounded bg-stone px-1.5 py-0.5'
+                            }
+                          >
+                            {value}
+                          </span>
+                        ))
+                      )}
+                      <span className="ml-1 text-ink">target {active.target}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="mt-6 space-y-6">
                 {card.sections.map((section) => (
@@ -155,7 +181,11 @@ export function ConceptDrawer({ open, onClose, card, highlightRule = 0 }: Concep
                 <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-ink">
                   <li>Three attempts, two progressive hints, one clarifying question.</li>
                   <li>A correct trace ends the run and shows your understanding summary.</li>
-                  <li>The worked solution appears only when you ask for it or after the final attempt.</li>
+                  <li>
+                    {(practice ?? card.practice).revealPolicy === 'immediate'
+                      ? 'The worked solution is available immediately for the original challenge.'
+                      : 'On generated and custom questions, the worked solution unlocks after a genuine attempt.'}
+                  </li>
                 </ul>
               </div>
             </>

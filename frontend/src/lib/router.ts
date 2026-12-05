@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 
-export type Route = '/' | '/practice';
+export type Route = '/' | '/practice' | '/topics';
 
 export function normalisePath(path: string): Route {
   const clean = path.replace(/\/+$/, '') || '/';
-  return clean === '/practice' ? '/practice' : '/';
+  if (clean === '/practice') return '/practice';
+  if (clean === '/topics') return '/topics';
+  return '/';
 }
 
 export function useRoute() {

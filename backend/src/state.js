@@ -51,5 +51,8 @@ export function publicState(state) {
     solutionShown: state.solutionShown,
     status: state.status,
     label: state.label || null,
+    exercise: state.exercise,
+    revealPolicy: state.revealPolicy,
+    attemptEligible: Boolean(state.attemptEligible),
   };
 }
