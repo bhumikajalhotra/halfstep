@@ -4,15 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: '#F8F5ED',
-        card: '#FFFDF8',
-        aubergine: '#39244E',
-        lilac: '#EEE5F8',
+        paper: '#F6F3E9',
+        card: '#FFFDF7',
+        aubergine: '#21192D',
+        lilac: '#EAE0F7',
         pear: '#DDF477',
-        plum: '#241C2A',
-        ink: '#6E6175',
-        line: '#E3DACA',
-        stone: '#F2ECDF',
+        plum: '#2A2133',
+        ink: '#5F5568',
+        line: '#E2D8C6',
+        stone: '#EDE7DA',
+        onyx: '#15101C',
       },
       fontFamily: {
         serif: ['Fraunces', 'Georgia', 'Times New Roman', 'serif'],

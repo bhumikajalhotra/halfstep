@@ -207,18 +207,30 @@ Responses include `{ token, state, messages, summary, meta }`. `meta.degraded` m
 1. Land on the workspace: rail, task, counters, checklist, editor — no login.
 2. Click **Partial** (under *Demo inputs*) → lilac hint calls out the missing boundary updates.
 3. Click **Correct** → **Developing** label, evidence, next step. Checklist fills in.
-4. **New run** → **Show solution** → **Reveal solution** → the rail animates 0–8 → 5–8 → 5,
-   highlights 31 at index 5, and the table appears. Step controls let you scrub.
+4. **New run** → **Show solution** → **Reveal solution** → the rail becomes **Why This Half?**:
+   it highlights 4 → 6 → 5, fades each discarded half, and ends on index 5. Back / Next Step
+   scrub the replay; the trace table is one disclosure away.
 5. **New run** → **Injection** → redirect; hint counter unchanged.
 6. Point at the rail: server-enforced counters, labelled fallback, key never client-side.
 
 ## 9. Design notes
 
-- Palette: paper `#F8F5ED`, aubergine `#39244E`, lilac `#EEE5F8`, pear `#DDF477`, plum `#241C2A`.
+- Palette: ivory `#F6F3E9`, midnight aubergine `#21192D`, soft lavender `#EAE0F7`, acid pear `#DDF477`.
+- The array sits on a full-width dark graph-paper panel with an index/value gutter,
+  tick marks, and a separate pear Target chip. Tiles stay neutral until the reveal.
 - Fraunces for headings, Inter for controls and body, JetBrains Mono for the rail.
 - The split-circle mark is drawn inline (no icon dependency) and reused on tutor cards.
 - The rail stays neutral during attempts. Only the target chip is highlighted, so the answer
-  never leaks early. The trace reveal is the single moment where pear takes over.
+  never leaks early. The reveal is the single moment where pear takes over.
+- **Insert trace template** inserts a blank worksheet (initial bounds, one iteration with
+  low/high/mid/value/decision, final index, elements inspected) at the caret, preserving any
+  existing draft. **Duplicate iteration** adds another block. Neither action contacts the server.
+- **Why This Half?** replays the same rail: each step highlights the inspected midpoint, shows
+  the comparison in text, then fades the discarded half. Back restores the previous dim state;
+  Next Step advances; Play again restarts. `prefers-reduced-motion` disables the two-beat fade.
+- **What Changed?** appears in the summary after a successful revision (Developing with two or
+  more attempts), comparing the learner's first and final attempt side by side. Other outcomes
+  use the standard evidence-based summary.
 - Reduced motion is respected: the trace jumps to its final step and transitions are disabled.
 - The `Concept Card` opens a drawer so the workspace never loses its place.
 

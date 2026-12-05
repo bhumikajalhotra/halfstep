@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Checklist } from './components/Checklist';
 import { ConceptDrawer } from './components/ConceptDrawer';
+import { ProgressRail } from './components/ProgressRail';
 import { SearchRail } from './components/SearchRail';
 import { TopBar } from './components/TopBar';
 import { Workspace } from './components/Workspace';
@@ -121,10 +122,6 @@ export default function App() {
 
   const solution = (messages.find((item) => item.solution)?.solution ?? null) as Solution | null;
   const completed = view?.status === 'completed';
-  const turnNumber = completed
-    ? Math.max(1, Math.min(view?.turn ?? 1, 3))
-    : Math.min((view?.turn ?? 0) + 1, 3);
-  const hints = view?.hints ?? 0;
   const checklistComplete = Boolean(summary) && summary?.label !== 'Getting Started';
 
   const reviewTrace = () => {
@@ -135,31 +132,30 @@ export default function App() {
     <div className="paper-grain min-h-dvh bg-paper">
       <TopBar onOpenConcept={() => setDrawerOpen(true)} />
 
-      <main className="mx-auto w-full max-w-[1400px] px-4 pb-14 pt-7 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <main className="mx-auto w-full max-w-[1400px] px-4 pb-14 pt-5 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div>
-            <h1 className="text-[38px] font-semibold leading-[1.02] tracking-[-0.02em] sm:text-[52px]">
+            <h1 className="text-[40px] font-semibold leading-[1.0] tracking-[-0.02em] sm:text-[52px]">
               Trace Binary Search
             </h1>
-            <p className="mt-2 text-[15px] text-ink sm:text-[16.5px]">
+            <p className="mt-1.5 text-[15.5px] text-ink sm:text-[17px]">
               Explain how the search finds 31.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pb-1">
-            <span className="pill">{completed ? `${turnNumber}/3 turns used` : `Turn ${turnNumber} of 3`}</span>
-            <span className="pill">Hints used {hints}/2</span>
-            {view?.clarificationUsed && (
-              <span className="pill !bg-stone !text-ink">Clarification used</span>
-            )}
-            {completed && <span className="pill !bg-pear">Run complete</span>}
+          <div className="pb-1">
+            <ProgressRail
+              turn={view?.turn ?? 0}
+              hints={view?.hints ?? 0}
+              completed={Boolean(completed)}
+            />
           </div>
         </div>
 
         <div
           id="search-rail"
           className={cn(
-            'mt-6 scroll-mt-24',
+            'mt-4 scroll-mt-24',
             !solution && 'lg:sticky lg:top-[68px] lg:z-20 lg:bg-paper lg:pb-3'
           )}
         >
@@ -186,7 +182,7 @@ export default function App() {
           </div>
         )}
 
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:gap-8">
+        <div className="mt-5 grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-7">
           <div>
             {card ? (
               <Checklist
@@ -204,6 +200,7 @@ export default function App() {
               <WorkspaceSkeleton />
             ) : (
               <Workspace
+                key={view.runId}
                 messages={messages}
                 summary={summary}
                 attemptNumber={view.turn}

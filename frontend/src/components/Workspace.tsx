@@ -5,7 +5,34 @@ import { ArrowRight, CheckIcon, RefreshIcon } from './icons';
 import { SplitCircle } from './SplitCircle';
 
 /* ------------------------------------------------------------------ */
-/* Small helpers                                                       */
+/* Trace template (local editor action, never sent to the model)       */
+/* ------------------------------------------------------------------ */
+
+const TEMPLATE = `Initial bounds
+low = 
+high = 
+
+Iteration
+low = 
+high = 
+mid = 
+value = 
+decision = 
+
+Final index = 
+Elements inspected = `;
+
+const ITERATION_BLOCK = `
+Iteration
+low = 
+high = 
+mid = 
+value = 
+decision = 
+`;
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
 function splitLead(text: string) {
@@ -25,25 +52,25 @@ const miniLabel = (item: ChatItem) => {
 };
 
 /* ------------------------------------------------------------------ */
-/* Cards                                                               */
+/* Message cards                                                       */
 /* ------------------------------------------------------------------ */
 
 function GreetingCard({ content }: { content: string }) {
   return (
-    <div className="rounded-xl border border-[#DCCBEF] bg-lilac/70 px-4 py-4">
-      <div className="flex items-center gap-2">
-        <SplitCircle className="h-4 w-4" />
-        <p className="eyebrow !text-aubergine/70">AI tutor</p>
+    <div className="flex gap-3 rounded-md border border-aubergine/15 bg-card/70 px-4 py-3.5">
+      <SplitCircle className="mt-0.5 h-5 w-5 shrink-0" />
+      <div>
+        <p className="text-[11.5px] font-semibold text-aubergine">AI tutor</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-plum/80">{content}</p>
       </div>
-      <p className="mt-2 text-[14.5px] leading-relaxed text-plum/85">{content}</p>
     </div>
   );
 }
 
 function AttemptCard({ content }: { content: string }) {
   return (
-    <div className="rounded-lg border border-[#DED4C4] bg-stone px-4 py-3">
-      <p className="eyebrow">Your attempt</p>
+    <div className="rounded-md bg-stone px-4 py-3">
+      <p className="font-serif text-[16px] font-semibold text-aubergine">Your attempt</p>
       <p className="mt-1 whitespace-pre-line text-[14.5px] leading-relaxed text-plum/85">
         {content}
       </p>
@@ -56,7 +83,7 @@ function TutorCard({ item }: { item: ChatItem }) {
     return (
       <p
         role="status"
-        className="rounded-lg border border-[#E3CE9B] bg-[#FBF3DD] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#74561B]"
+        className="rounded-md border border-[#DCC48C] bg-[#FBF2DA] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#6E5217]"
       >
         <span className="font-semibold">Offline fallback · </span>
         {item.content}
@@ -66,8 +93,8 @@ function TutorCard({ item }: { item: ChatItem }) {
 
   if (item.kind === 'redirect') {
     return (
-      <div className="rounded-lg border border-dashed border-aubergine/25 px-4 py-3">
-        <p className="eyebrow">AI tutor</p>
+      <div className="rounded-md border border-dashed border-aubergine/25 px-4 py-3">
+        <p className="text-[11.5px] font-semibold text-ink">AI tutor</p>
         <p className="mt-1 text-[14px] leading-relaxed text-plum/85">{item.content}</p>
       </div>
     );
@@ -79,57 +106,51 @@ function TutorCard({ item }: { item: ChatItem }) {
 
   if (isHint || isClarification) {
     return (
-      <div className="animate-fade-up rounded-xl border border-[#DCCBEF] bg-lilac px-4 py-4 sm:px-5 sm:py-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <SplitCircle className="h-4 w-4" />
-          <p className="eyebrow !text-aubergine/70">
+      <div className="flex animate-fade-up gap-4 rounded-md bg-lilac px-4 py-4 sm:gap-5 sm:px-6 sm:py-4">
+        <div className="flex shrink-0 items-center">
+          <SplitCircle className="h-9 w-9 sm:h-12 sm:w-12" />
+        </div>
+        <div className="w-px shrink-0 bg-aubergine/20" aria-hidden="true" />
+
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] font-semibold text-aubergine">
             AI tutor · {isHint ? `Hint ${item.hintLevel ?? 1}` : 'Clarifying question'}
           </p>
-        </div>
-
-        <h2 className="mt-2 font-serif text-[23px] font-semibold leading-[1.15] sm:text-[27px]">
-          {lead}
-        </h2>
-        {rest && <p className="mt-2 text-[14.5px] leading-relaxed text-plum/80">{rest}</p>}
-
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-          {isClarification && (
-            <span className="text-[11.5px] text-aubergine/60">
-              Uses your one clarification — no hint spent.
-            </span>
+          <h2 className="mt-1.5 font-serif text-[24px] font-semibold leading-[1.12] sm:text-[30px]">
+            {lead}
+          </h2>
+          {rest && (
+            <p className="mt-2 text-[15px] leading-relaxed text-plum/80 sm:text-[15.5px]">{rest}</p>
           )}
-          {item.misconception && (
-            <span className="text-[11.5px] text-aubergine/60">
-              Gap spotted: {item.misconception}
-            </span>
-          )}
+
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[11.5px] text-aubergine/60">
+            {isClarification && <span>Uses your one clarification — no hint spent.</span>}
+            {item.misconception && <span>Gap spotted: {item.misconception}</span>}
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="animate-fade-up rounded-xl border border-aubergine/15 bg-card px-4 py-4">
-      <div className="flex items-center gap-2">
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-pear text-aubergine">
-          <CheckIcon className="h-3 w-3" />
-        </span>
-        <p className="eyebrow">AI tutor · Feedback</p>
+    <div className="flex animate-fade-up gap-3 rounded-md border border-aubergine/20 bg-card px-4 py-4">
+      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-pear text-aubergine">
+        <CheckIcon className="h-3 w-3" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11.5px] font-semibold text-aubergine">AI tutor · Feedback</p>
+        <h2 className="mt-1 font-serif text-[21px] leading-[1.18]">{lead}</h2>
+        {rest && <p className="mt-1.5 text-[14.5px] leading-relaxed text-plum/80">{rest}</p>}
       </div>
-      <h2 className="mt-2 font-serif text-[21px] leading-[1.2] sm:text-[23px]">{lead}</h2>
-      {rest && <p className="mt-1.5 text-[14px] leading-relaxed text-plum/80">{rest}</p>}
     </div>
   );
 }
 
 function ThinkingCard() {
   return (
-    <div className="rounded-xl border border-[#DCCBEF] bg-lilac px-4 py-4">
-      <div className="flex items-center gap-2">
-        <SplitCircle className="h-4 w-4" />
-        <p className="eyebrow !text-aubergine/70">AI tutor</p>
-      </div>
-      <div className="mt-2 flex items-center gap-1.5">
+    <div className="flex items-center gap-3 rounded-md bg-lilac px-4 py-3">
+      <SplitCircle className="h-5 w-5 shrink-0" />
+      <div className="flex items-center gap-1.5">
         <span className="thinking-dot" />
         <span className="thinking-dot" />
         <span className="thinking-dot" />
@@ -143,11 +164,11 @@ function EarlierMessages({ messages }: { messages: ChatItem[] }) {
   if (messages.length === 0) return null;
 
   return (
-    <details className="rounded-lg border border-aubergine/10 bg-card/50 px-4 py-3">
-      <summary className="cursor-pointer select-none text-[12.5px] font-medium text-ink hover:text-aubergine">
+    <details className="rounded-md border border-aubergine/10 px-4 py-2">
+      <summary className="cursor-pointer select-none text-[12px] font-medium text-ink transition hover:text-aubergine">
         Earlier in this run · {messages.length} {messages.length === 1 ? 'entry' : 'entries'}
       </summary>
-      <div className="mt-3 space-y-2 border-l border-aubergine/15 pl-3">
+      <div className="mt-2.5 space-y-2 border-l border-aubergine/15 pl-3">
         {messages.map((item) => (
           <p key={item.id} className="line-clamp-2 text-[12px] leading-relaxed text-ink">
             <span className="font-semibold text-aubergine/70">{miniLabel(item)}:</span> {item.content}
@@ -179,8 +200,31 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 300)}px`;
   }, [draft]);
+
+  const insertBlock = (block: string, caretInBlock?: number) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? draft.length;
+    const end = el?.selectionEnd ?? draft.length;
+    const before = draft.slice(0, start);
+    const after = draft.slice(end);
+    const prefix =
+      before.length === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const next = `${before}${prefix}${block}${after}`;
+
+    setDraft(next);
+
+    const caret = before.length + prefix.length + (caretInBlock ?? block.length);
+    requestAnimationFrame(() => {
+      const node = textareaRef.current;
+      if (!node) return;
+      node.focus();
+      node.setSelectionRange(caret, caret);
+    });
+  };
+
+  const hasTemplate = draft.includes('Initial bounds') || draft.includes('Iteration');
 
   const submit = async () => {
     if (!draft.trim() || busy) return;
@@ -189,13 +233,13 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
   };
 
   return (
-    <div className="rounded-xl border border-aubergine/20 bg-card p-4 sm:p-5">
+    <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <label htmlFor="answer" className="eyebrow !text-aubergine/80">
+        <label htmlFor="answer" className="font-serif text-[19px] font-semibold text-aubergine">
           {attemptNumber > 0 ? 'Revise your reasoning' : 'Your attempt'}
         </label>
         <span className="flex items-center gap-2 text-[11.5px] text-ink">
-          <span className="rounded bg-pear px-1.5 py-0.5 text-[10.5px] font-semibold text-aubergine">
+          <span className="rounded bg-pear px-1.5 py-0.5 text-[10.5px] font-semibold text-aubergine sm:hidden">
             Target {target}
           </span>
           Attempt {Math.min(attemptNumber + 1, 3)} of 3
@@ -217,31 +261,43 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
           }
         }}
         disabled={busy}
-        className="field mt-2 min-h-[132px] sm:min-h-[150px]"
+        className="mt-2 block min-h-[122px] w-full resize-none rounded-md border border-aubergine/40 bg-card px-4 py-3 text-[15px] leading-relaxed text-plum placeholder:text-ink/50 focus:border-aubergine focus:outline-none disabled:opacity-60"
       />
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="hidden items-center gap-1.5 text-[11.5px] text-ink sm:flex">
-          <kbd className="rounded border border-aubergine/20 bg-stone px-1 py-0.5 font-mono text-[10px]">
-            ⌘↵
-          </kbd>
-          to submit
-        </p>
-
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <button
             type="button"
-            className="btn-secondary flex-1 !py-2.5 sm:flex-none"
+            onClick={() => insertBlock(TEMPLATE, TEMPLATE.indexOf('low = ') + 'low = '.length)}
+            className="text-[12.5px] text-ink underline decoration-aubergine/30 underline-offset-4 transition hover:text-aubergine hover:decoration-aubergine"
+          >
+            Insert trace template
+          </button>
+          {hasTemplate && (
+            <button
+              type="button"
+              onClick={() => insertBlock(ITERATION_BLOCK)}
+              className="text-[12.5px] text-ink underline decoration-aubergine/30 underline-offset-4 transition hover:text-aubergine hover:decoration-aubergine"
+            >
+              Duplicate iteration
+            </button>
+          )}
+        </div>
+
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <button
+            type="button"
             onClick={() => setConfirming(true)}
             disabled={busy}
+            className="flex-1 rounded-md border border-aubergine bg-transparent px-4 py-2.5 text-[13.5px] font-semibold text-aubergine transition hover:bg-lilac/60 disabled:opacity-40 sm:flex-none"
           >
             Show Solution
           </button>
           <button
             type="button"
-            className="btn-primary flex-1 !py-2.5 sm:flex-none"
             onClick={() => void submit()}
             disabled={busy || !draft.trim()}
+            className="flex-1 rounded-md bg-aubergine px-4 py-2.5 text-[13.5px] font-semibold text-paper transition hover:bg-onyx disabled:opacity-40 sm:flex-none"
           >
             {busy ? 'Checking…' : 'Submit Attempt'}
           </button>
@@ -249,17 +305,21 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
       </div>
 
       {confirming && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-aubergine/20 bg-lilac/60 px-3 py-2.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-aubergine/20 bg-lilac/60 px-3.5 py-2.5">
           <p className="text-[12.5px] text-aubergine">
             Showing the solution ends this run and reveals the full trace.
           </p>
           <div className="flex items-center gap-1.5">
-            <button type="button" className="btn-quiet" onClick={() => setConfirming(false)}>
+            <button
+              type="button"
+              className="rounded-md px-2.5 py-1.5 text-[12.5px] font-medium text-ink transition hover:bg-aubergine/[0.06] hover:text-aubergine"
+              onClick={() => setConfirming(false)}
+            >
               Keep trying
             </button>
             <button
               type="button"
-              className="btn-primary !px-3.5 !py-2 text-[12.5px]"
+              className="rounded-md bg-aubergine px-3 py-1.5 text-[12.5px] font-semibold text-paper transition hover:bg-onyx"
               onClick={() => {
                 setConfirming(false);
                 void onShowSolution();
@@ -280,57 +340,93 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
 
 function RunSummary({
   summary,
+  attempts,
   solutionShown,
   onNewRun,
   onReviewTrace,
 }: {
   summary: Summary;
+  attempts: string[];
   solutionShown: boolean;
   onNewRun: () => void;
   onReviewTrace: () => void;
 }) {
+  const isRevision = summary.label === 'Developing' && attempts.length >= 2;
+  const before = attempts[0] ?? '';
+  const after = attempts[attempts.length - 1] ?? '';
+
   return (
-    <section className="animate-fade-up rounded-xl border border-aubergine/20 bg-card p-5 sm:p-7">
+    <section className="animate-fade-up rounded-md border border-aubergine/20 bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow">Understanding summary</p>
-          <h2 className="mt-1.5 font-serif text-[28px] font-semibold leading-tight sm:text-[34px]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink">
+            Understanding summary
+          </p>
+          <h2 className="mt-1.5 font-serif text-[29px] font-semibold leading-[1.06] sm:text-[35px]">
             {summary.label}
           </h2>
         </div>
+        <span className="rounded bg-pear px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-aubergine">
+          Run complete
+        </span>
       </div>
 
-      <p className="mt-3 text-[14.5px] leading-relaxed text-ink">{summary.reason}</p>
+      <p className="mt-2 text-[12.5px] text-ink">{summary.reason}</p>
 
-      <div className="mt-5 border-l-2 border-aubergine/20 pl-4">
-        <p className="eyebrow">Evidence</p>
-        <p className="mt-1 text-[14px] italic leading-relaxed text-plum/80">
-          &ldquo;{summary.evidence}&rdquo;
-        </p>
-      </div>
+      <p className="mt-3 text-[15px] leading-relaxed text-plum/85">{summary.evidence}</p>
 
-      {summary.gap && (
-        <p className="mt-3 text-[13px] text-ink">
-          <span className="font-medium text-plum/80">Gap noted:</span> {summary.gap}
-        </p>
+      {isRevision && (
+        <div className="mt-5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink">
+            What changed?
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="rounded-md border border-aubergine/15 bg-stone/60 p-3.5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink">
+                Before
+              </p>
+              <p className="mt-1 line-clamp-4 whitespace-pre-line text-[12.5px] leading-relaxed text-plum/80">
+                {before}
+              </p>
+            </div>
+            <div className="rounded-md border border-aubergine/20 bg-pear/30 p-3.5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-aubergine/70">
+                After
+              </p>
+              <p className="mt-1 line-clamp-4 whitespace-pre-line text-[12.5px] leading-relaxed text-plum/85">
+                {after}
+              </p>
+            </div>
+          </div>
+        </div>
       )}
 
-      <div className="mt-5 rounded-lg bg-pear/55 px-4 py-3.5">
-        <p className="eyebrow !text-aubergine/70">Next step</p>
+      <div className="mt-5 rounded-md bg-pear/50 px-4 py-3.5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-aubergine/70">
+          Next step
+        </p>
         <p className="mt-1 flex gap-2 text-[14px] leading-relaxed text-aubergine">
           <ArrowRight className="mt-0.5 h-4 w-4 shrink-0" />
           {summary.nextStep}
         </p>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
         {solutionShown && (
-          <button type="button" className="btn-secondary" onClick={onReviewTrace}>
+          <button
+            type="button"
+            onClick={onReviewTrace}
+            className="rounded-md border border-aubergine px-4 py-2.5 text-[13.5px] font-semibold text-aubergine transition hover:bg-lilac/60"
+          >
             Review the trace
           </button>
         )}
-        <button type="button" className="btn-primary" onClick={onNewRun}>
-          <RefreshIcon className="h-4 w-4" />
+        <button
+          type="button"
+          onClick={onNewRun}
+          className="inline-flex items-center gap-2 rounded-md bg-aubergine px-4 py-2.5 text-[13.5px] font-semibold text-paper transition hover:bg-onyx"
+        >
+          <RefreshIcon className="h-3.5 w-3.5" />
           Start New Run
         </button>
       </div>
@@ -366,6 +462,7 @@ export function Workspace({
   onReviewTrace,
 }: WorkspaceProps) {
   const greeting = messages.find((item) => item.kind === 'greeting');
+  const attempts = messages.filter((item) => item.role === 'learner').map((item) => item.content);
   const lastLearnerIndex = messages.map((item) => item.role).lastIndexOf('learner');
 
   const earlier = lastLearnerIndex > 0 ? messages.slice(0, lastLearnerIndex) : [];
@@ -380,7 +477,7 @@ export function Workspace({
   const showGreeting = !latestLearner && currentTutor.length === 0 && greeting && !busy;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <EarlierMessages messages={earlier} />
       {latestLearner && <AttemptCard content={latestLearner.content} />}
       {currentTutor.map((item) => (
@@ -392,6 +489,7 @@ export function Workspace({
       {summary ? (
         <RunSummary
           summary={summary}
+          attempts={attempts}
           solutionShown={Boolean(messages.find((item) => item.kind === 'solution'))}
           onNewRun={onNewRun}
           onReviewTrace={onReviewTrace}
