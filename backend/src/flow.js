@@ -167,7 +167,7 @@ function textLooksLikeAttempt(message) {
 
 function aiLooksLikeAttempt(message, aiResult) {
   if (!message || !aiResult) return false;
-  if (!['correct', 'partial', 'incorrect'].includes(aiResult.assessment)) return false;
+  if (!['correct', 'partial', 'incorrect', 'clarify'].includes(aiResult.assessment)) return false;
   if (aiResult.isSolutionRequest) return false;
   if (
     looksLikeHintRequest(message) ||
@@ -176,7 +176,8 @@ function aiLooksLikeAttempt(message, aiResult) {
   ) {
     return false;
   }
-  return String(message).trim().length >= 8;
+  const text = String(message).trim();
+  return textLooksLikeAttempt(text) || text.length >= 20;
 }
 
 function baseState(now) {

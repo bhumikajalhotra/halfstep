@@ -189,3 +189,20 @@ test('typed solution requests are recognised in supported languages', async () =
     assert.equal(res.meta.guarded, 'reveal_locked', `${text} should be guarded`);
   }
 });
+
+test('a substantive explanation still qualifies when the model asks for clarification', async () => {
+  const clarify = {
+    ...aiPartial,
+    assessment: 'clarify',
+    message: 'Which comparison are you describing?',
+    hintLevel: 0,
+  };
+  const { state } = startRun(guidedExercise());
+  const res = await handleMessage(
+    state,
+    'I compared the midpoint value with the target and chose the half that can still contain it.',
+    { ai: stub(clarify) }
+  );
+  assert.equal(res.state.clarificationUsed, true);
+  assert.equal(res.state.attemptEligible, true);
+});

@@ -52,7 +52,7 @@ the free provider tier may rate-limit, in which case a clearly labelled scripted
 the flow usable; array values, formulas and identifiers remain unchanged across languages, while
 the official labels stay English.
 
-**Verification:** `cd backend && npm test` (63 tests) plus browser checks of generated topics,
+**Verification:** `cd backend && npm test` (64 tests) plus browser checks of generated topics,
 custom validation, guided button/typed-request locks, retry/new-question/change-topic, refresh,
 the original preset’s immediate reveal, dynamic demo inputs, absent-target replay, and
 1440 × 900 / 390 px layouts.
@@ -221,7 +221,7 @@ ALLOWED_ORIGINS=http://localhost:5173
 cd backend && npm test
 ```
 
-63 tests cover the solver’s concrete cases, topic constraints across generated questions,
+64 tests cover the solver’s concrete cases, topic constraints across generated questions,
 custom validation, retry/reveal policy, guided button and typed-request guards, multilingual
 solution requests, hint/clarification caps, trace-only and code-only turns, reply-language
 plumbing, token tampering/expiry, provider failure, API validation, and the converter contract.
