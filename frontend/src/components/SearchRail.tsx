@@ -66,7 +66,7 @@ function ArrayGutters() {
 
 function NeutralRail({ practice }: { practice: Practice }) {
   return (
-    <div className="px-3 py-4 sm:px-5 sm:py-5">
+    <div className="px-3 py-4 sm:px-5 sm:py-4">
       <MobileRailHeader target={practice.target} />
 
       <div className="flex items-stretch gap-3 sm:gap-4">
@@ -158,7 +158,17 @@ function TraceTable({ solution, stepKey }: { solution: Solution; stepKey: string
   );
 }
 
-function ReplayRail({ practice, solution }: { practice: Practice; solution: Solution }) {
+function ReplayRail({
+  practice,
+  solution,
+  jumpTo,
+  onReview,
+}: {
+  practice: Practice;
+  solution: Solution;
+  jumpTo?: { step: number; nonce: number } | null;
+  onReview?: () => void;
+}) {
   const reduced = useReducedMotion();
 
   const steps = useMemo<Step[]>(() => {
@@ -235,6 +245,12 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
   }, [stepIndex, reduced]);
 
   useEffect(() => {
+    if (!jumpTo) return;
+    setAuto(false);
+    setStepIndex(Math.max(0, Math.min(steps.length - 1, jumpTo.step)));
+  }, [jumpTo, steps.length]);
+
+  useEffect(() => {
     if (!auto || reduced || stepIndex >= steps.length - 1) return;
     const timer = window.setTimeout(
       () => setStepIndex((current) => Math.min(current + 1, steps.length - 1)),
@@ -261,7 +277,7 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
   };
 
   return (
-    <div className="px-3 py-4 sm:px-5 sm:py-5">
+    <div className="px-3 py-4 sm:px-5 sm:py-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-[10px] uppercase tracking-[0.16em] text-white/45">Replay</p>
@@ -365,16 +381,27 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
           Next Step
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setStepIndex(0);
-            setAuto(true);
-          }}
-          className="ml-auto text-[12px] text-white/50 underline underline-offset-2 transition hover:text-white"
-        >
-          Play again
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            onClick={() => {
+              setStepIndex(0);
+              setAuto(true);
+            }}
+            className="text-[12px] text-white/50 underline underline-offset-2 transition hover:text-white"
+          >
+            Play again
+          </button>
+          {onReview && (
+            <button
+              type="button"
+              onClick={onReview}
+              className="text-[12px] font-medium text-pear underline underline-offset-2 transition hover:text-pear/80"
+            >
+              Review your summary →
+            </button>
+          )}
+        </div>
       </div>
 
       <TraceTable solution={solution} stepKey={step.key} />
@@ -382,11 +409,21 @@ function ReplayRail({ practice, solution }: { practice: Practice; solution: Solu
   );
 }
 
-export function SearchRail({ practice, solution }: { practice: Practice; solution: Solution | null }) {
+export function SearchRail({
+  practice,
+  solution,
+  jumpTo,
+  onReview,
+}: {
+  practice: Practice;
+  solution: Solution | null;
+  jumpTo?: { step: number; nonce: number } | null;
+  onReview?: () => void;
+}) {
   return (
     <section aria-label="Search rail" className="graph-paper-dark overflow-hidden rounded-md border border-black/5 dark:border-white/10">
       {solution ? (
-        <ReplayRail practice={practice} solution={solution} />
+        <ReplayRail practice={practice} solution={solution} jumpTo={jumpTo} onReview={onReview} />
       ) : (
         <NeutralRail practice={practice} />
       )}

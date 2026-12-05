@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Checklist } from './components/Checklist';
 import { ConceptDrawer } from './components/ConceptDrawer';
 import { ProgressRail } from './components/ProgressRail';
+import { Roadmap } from './components/Roadmap';
 import { SearchRail } from './components/SearchRail';
 import { TopBar } from './components/TopBar';
 import { Workspace } from './components/Workspace';
 import { ApiError, api } from './lib/api';
+import { deriveRoadmap, type RoadmapStage } from './lib/roadmap';
 import { applyTheme, getInitialTheme, type Theme } from './lib/theme';
 import { cn } from './lib/cn';
 import type { ChatItem, ConceptCard, RunView, Solution, Summary, TutorMessage } from './types';
@@ -54,12 +56,18 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
+  const [reviewOpened, setReviewOpened] = useState(false);
+  const [replayRequest, setReplayRequest] = useState<{ step: number; nonce: number } | null>(null);
+  const [conceptRuleNonce, setConceptRuleNonce] = useState(0);
 
   const start = useCallback(async () => {
     setStarting(true);
     setError(null);
     setBusy(false);
     setDrawerOpen(false);
+    setReviewOpened(false);
+    setReplayRequest(null);
+    setConceptRuleNonce(0);
     try {
       const [cardData, run] = await Promise.all([api.card(), api.start()]);
       setCard(cardData);
@@ -129,10 +137,39 @@ export default function App() {
   const solution = (messages.find((item) => item.solution)?.solution ?? null) as Solution | null;
   const completed = view?.status === 'completed';
   const checklistComplete = Boolean(summary) && summary?.label !== 'Getting Started';
+  const attempts = messages.filter((item) => item.role === 'learner').length;
+  const correct = Boolean(summary) && summary?.label !== 'Getting Started';
+  const roadmap = deriveRoadmap({
+    attempts,
+    hints: view?.hints ?? 0,
+    clarificationUsed: Boolean(view?.clarificationUsed),
+    completed: Boolean(completed),
+    solutionShown: Boolean(solution),
+    correct,
+    reviewOpened,
+  });
+  const reviewStage = roadmap.find((stage) => stage.id === 'review') ?? roadmap[0];
 
-  const reviewTrace = () => {
-    document.getElementById('search-rail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const navigateStage = (stage: RoadmapStage) => {
+    if (stage.id === 'review') setReviewOpened(true);
+    requestAnimationFrame(() => {
+      document.getElementById(stage.targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
+
+  const openReplayStep = (step: number) => {
+    setReviewOpened(true);
+    setReplayRequest({ step, nonce: Date.now() });
+    requestAnimationFrame(() => {
+      document.getElementById('search-rail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const openConceptRule = () => {
+    setDrawerOpen(true);
+    setConceptRuleNonce((current) => current + 1);
+  };
+
 
   return (
     <div className="paper-grain min-h-dvh bg-paper">
@@ -143,34 +180,45 @@ export default function App() {
       />
 
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-14 pt-5 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <div>
-            <h1 className="text-[40px] font-semibold leading-[1.0] tracking-[-0.02em] sm:text-[52px]">
-              Trace Binary Search
-            </h1>
-            <p className="mt-1.5 text-[15.5px] text-ink sm:text-[17px]">
-              Explain how the search finds 31.
-            </p>
-          </div>
+        <div id="stage-problem" className="scroll-mt-24">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            <div>
+              <h1 className="text-[40px] font-semibold leading-[1.0] tracking-[-0.02em] sm:text-[52px]">
+                Trace Binary Search
+              </h1>
+              <p className="mt-1.5 text-[15.5px] text-ink sm:text-[17px]">
+                Explain how the search finds 31.
+              </p>
+            </div>
 
-          <div className="pb-1">
-            <ProgressRail
-              turn={view?.turn ?? 0}
-              hints={view?.hints ?? 0}
-              completed={Boolean(completed)}
-            />
+            <div className="pb-1">
+              <ProgressRail
+                turn={view?.turn ?? 0}
+                hints={view?.hints ?? 0}
+                completed={Boolean(completed)}
+              />
+            </div>
           </div>
+        </div>
+
+        <div className="mt-3">
+          <Roadmap stages={roadmap} onNavigate={navigateStage} />
         </div>
 
         <div
           id="search-rail"
           className={cn(
-            'mt-4 scroll-mt-24',
+            'mt-3 scroll-mt-24',
             !solution && 'lg:sticky lg:top-[68px] lg:z-20 lg:bg-paper lg:pb-3'
           )}
         >
           {card ? (
-            <SearchRail practice={card.practice} solution={solution} />
+            <SearchRail
+              practice={card.practice}
+              solution={solution}
+              jumpTo={replayRequest}
+              onReview={() => navigateStage(reviewStage)}
+            />
           ) : (
             <RailSkeleton />
           )}
@@ -192,7 +240,7 @@ export default function App() {
           </div>
         )}
 
-        <div className="mt-5 grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-7">
+        <div className="mt-4 grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-7">
           <div>
             {card ? (
               <Checklist
@@ -219,7 +267,9 @@ export default function App() {
                 onSubmit={send}
                 onShowSolution={reveal}
                 onNewRun={() => void start()}
-                onReviewTrace={reviewTrace}
+                onReplayStep={openReplayStep}
+                onFreshRun={() => void start()}
+                onOpenConceptRule={openConceptRule}
               />
             )}
           </div>
@@ -230,7 +280,12 @@ export default function App() {
         Halfstep · a learning companion for Binary Search
       </footer>
 
-      <ConceptDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} card={card} />
+      <ConceptDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        card={card}
+        highlightRule={conceptRuleNonce}
+      />
     </div>
   );
 }

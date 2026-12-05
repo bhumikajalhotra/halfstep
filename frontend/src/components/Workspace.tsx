@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
+import { relevantReplayStep } from '../lib/roadmap';
 import type { ChatItem, Summary } from '../types';
 import { ArrowRight, CheckIcon, RefreshIcon } from './icons';
 import { SplitCircle } from './SplitCircle';
@@ -261,7 +262,7 @@ function Editor({ attemptNumber, target, busy, onSubmit, onShowSolution }: Edito
           }
         }}
         disabled={busy}
-        className="mt-2 block min-h-[122px] w-full resize-none rounded-md border border-aubergine/40 bg-card px-4 py-3 text-[15px] leading-relaxed text-plum placeholder:text-ink/50 focus:border-aubergine focus:outline-none disabled:opacity-60"
+        className="mt-2 block min-h-[90px] w-full resize-none rounded-md border border-aubergine/40 bg-card px-4 py-3 text-[15px] leading-relaxed text-plum placeholder:text-ink/50 focus:border-aubergine focus:outline-none disabled:opacity-60"
       />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
@@ -343,20 +344,46 @@ function RunSummary({
   attempts,
   solutionShown,
   onNewRun,
-  onReviewTrace,
+  onReplayStep,
+  onFreshRun,
+  onOpenConceptRule,
 }: {
   summary: Summary;
   attempts: string[];
   solutionShown: boolean;
   onNewRun: () => void;
-  onReviewTrace: () => void;
+  onReplayStep: (step: number) => void;
+  onFreshRun: () => void;
+  onOpenConceptRule: () => void;
 }) {
   const isRevision = summary.label === 'Developing' && attempts.length >= 2;
   const before = attempts[0] ?? '';
   const after = attempts[attempts.length - 1] ?? '';
 
+  const nextAction: 'replay' | 'concept' | 'fresh' = solutionShown
+    ? 'replay'
+    : summary.label === 'Demonstrated Understanding'
+      ? 'concept'
+      : 'fresh';
+
+  const nextActionLabel =
+    nextAction === 'replay'
+      ? 'Replay this comparison'
+      : nextAction === 'concept'
+        ? 'Open the absent-target rule'
+        : 'Practise with a fresh run';
+
+  const runNextAction = () => {
+    if (nextAction === 'replay') onReplayStep(relevantReplayStep(summary.gap));
+    else if (nextAction === 'concept') onOpenConceptRule();
+    else onFreshRun();
+  };
+
   return (
-    <section className="animate-fade-up rounded-md border border-aubergine/20 bg-card p-5 sm:p-6">
+    <section
+      id="stage-review"
+      className="animate-fade-up scroll-mt-24 rounded-md border border-aubergine/20 bg-card p-5 sm:p-6"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink">
@@ -405,22 +432,25 @@ function RunSummary({
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-aubergine/70">
           Next step
         </p>
-        <p className="mt-1 flex gap-2 text-[14px] leading-relaxed text-aubergine">
-          <ArrowRight className="mt-0.5 h-4 w-4 shrink-0" />
-          {summary.nextStep}
-        </p>
+
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+          <p className="flex min-w-[240px] flex-1 gap-2 text-[14px] leading-relaxed text-aubergine">
+            <ArrowRight className="mt-0.5 h-4 w-4 shrink-0" />
+            {summary.nextStep}
+          </p>
+
+          <button
+            type="button"
+            onClick={runNextAction}
+            className="inline-flex items-center gap-1.5 rounded-md border border-aubergine/35 px-2.5 py-1.5 text-[11.5px] font-semibold text-aubergine transition hover:bg-aubergine/[0.08]"
+          >
+            {nextActionLabel}
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-        {solutionShown && (
-          <button
-            type="button"
-            onClick={onReviewTrace}
-            className="rounded-md border border-aubergine px-4 py-2.5 text-[13.5px] font-semibold text-aubergine transition hover:bg-lilac/60"
-          >
-            Review the trace
-          </button>
-        )}
         <button
           type="button"
           onClick={onNewRun}
@@ -447,7 +477,9 @@ interface WorkspaceProps {
   onSubmit: (value: string) => Promise<boolean>;
   onShowSolution: () => Promise<void>;
   onNewRun: () => void;
-  onReviewTrace: () => void;
+  onReplayStep: (step: number) => void;
+  onFreshRun: () => void;
+  onOpenConceptRule: () => void;
 }
 
 export function Workspace({
@@ -459,7 +491,9 @@ export function Workspace({
   onSubmit,
   onShowSolution,
   onNewRun,
-  onReviewTrace,
+  onReplayStep,
+  onFreshRun,
+  onOpenConceptRule,
 }: WorkspaceProps) {
   const greeting = messages.find((item) => item.kind === 'greeting');
   const attempts = messages.filter((item) => item.role === 'learner').map((item) => item.content);
@@ -477,12 +511,23 @@ export function Workspace({
   const showGreeting = !latestLearner && currentTutor.length === 0 && greeting && !busy;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <EarlierMessages messages={earlier} />
-      {latestLearner && <AttemptCard content={latestLearner.content} />}
-      {currentTutor.map((item) => (
-        <TutorCard key={item.id} item={item} />
-      ))}
+
+      {latestLearner && (
+        <div id={summary ? 'stage-attempt' : undefined} className="scroll-mt-24">
+          <AttemptCard content={latestLearner.content} />
+        </div>
+      )}
+
+      {currentTutor.length > 0 && (
+        <div id="stage-revise" className="scroll-mt-24 space-y-2">
+          {currentTutor.map((item) => (
+            <TutorCard key={item.id} item={item} />
+          ))}
+        </div>
+      )}
+
       {busy && <ThinkingCard />}
       {showGreeting && greeting && <GreetingCard content={greeting.content} />}
 
@@ -492,16 +537,20 @@ export function Workspace({
           attempts={attempts}
           solutionShown={Boolean(messages.find((item) => item.kind === 'solution'))}
           onNewRun={onNewRun}
-          onReviewTrace={onReviewTrace}
+          onReplayStep={onReplayStep}
+          onFreshRun={onFreshRun}
+          onOpenConceptRule={onOpenConceptRule}
         />
       ) : (
-        <Editor
-          attemptNumber={attemptNumber}
-          target={target}
-          busy={busy}
-          onSubmit={onSubmit}
-          onShowSolution={onShowSolution}
-        />
+        <div id="stage-attempt" className="scroll-mt-24">
+          <Editor
+            attemptNumber={attemptNumber}
+            target={target}
+            busy={busy}
+            onSubmit={onSubmit}
+            onShowSolution={onShowSolution}
+          />
+        </div>
       )}
     </div>
   );

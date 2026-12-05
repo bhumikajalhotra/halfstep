@@ -237,6 +237,17 @@ Responses include `{ token, state, messages, summary, meta }`. `meta.degraded` m
   use the standard evidence-based summary.
 - Reduced motion is respected: the trace jumps to its final step and transitions are disabled.
 - The `Concept Card` opens a drawer so the workspace never loses its place.
+- A five-stage **roadmap** (Problem → Attempt → Revise → Replay → Review) is derived from real
+  tutoring events, not a second counter. A correct attempt opens Review immediately; a hint or
+  clarification opens Revise; an unsuccessful final turn or Show Solution opens Replay, which
+  links to Review. Stages can be skipped (Revise on a first-attempt success, Replay when no
+  solution was shown). Clicking a stage only scrolls/focuses — it never submits an attempt.
+  Turn and hint counters stay in the separate progress rail.
+- The Review action is wired by outcome: **Replay this comparison** jumps to the trace step that
+  matches the documented gap, **Practise with a fresh run** starts a new run after a successful
+  revision, and **Open the absent-target rule** opens the Concept Card with the `low > high` rule
+  highlighted for demonstrated understanding. Start New Run remains visible and clears the run,
+  draft, clarification state, replay step, and roadmap.
 
 ---
 

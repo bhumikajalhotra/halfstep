@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { cn } from '../lib/cn';
 import type { ConceptCard } from '../types';
 import { SplitCircle } from './SplitCircle';
 import { XIcon } from './icons';
@@ -7,9 +8,10 @@ interface ConceptDrawerProps {
   open: boolean;
   onClose: () => void;
   card: ConceptCard | null;
+  highlightRule?: number;
 }
 
-export function ConceptDrawer({ open, onClose, card }: ConceptDrawerProps) {
+export function ConceptDrawer({ open, onClose, card, highlightRule = 0 }: ConceptDrawerProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -29,6 +31,24 @@ export function ConceptDrawer({ open, onClose, card }: ConceptDrawerProps) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open || !highlightRule) return;
+
+    const timer = window.setTimeout(() => {
+      const rule = document.getElementById('absent-target-rule');
+      if (!rule) return;
+
+      rule.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      rule.classList.add('bg-pear/30', 'ring-2', 'ring-pear/60');
+      window.setTimeout(
+        () => rule.classList.remove('bg-pear/30', 'ring-2', 'ring-pear/60'),
+        2400
+      );
+    }, 80);
+
+    return () => window.clearTimeout(timer);
+  }, [open, highlightRule]);
 
   if (!open) return null;
 
@@ -100,7 +120,14 @@ export function ConceptDrawer({ open, onClose, card }: ConceptDrawerProps) {
                     {section.steps && (
                       <ol className="mt-2 space-y-1.5">
                         {section.steps.map((step, index) => (
-                          <li key={step} className="flex gap-2.5 text-[13.5px] leading-relaxed text-ink">
+                          <li
+                            key={step}
+                            id={step.includes('low > high') ? 'absent-target-rule' : undefined}
+                            className={cn(
+                              '-mx-1.5 flex gap-2.5 rounded-md px-1.5 py-0.5 text-[13.5px] leading-relaxed text-ink transition-colors duration-300',
+                              step.includes('low > high') && 'scroll-mt-24'
+                            )}
+                          >
                             <span className="mt-0.5 font-mono text-[11px] text-aubergine/60">
                               {index + 1}.
                             </span>
