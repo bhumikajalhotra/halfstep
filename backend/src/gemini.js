@@ -15,6 +15,16 @@ const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Gemini 3.6+ replaced the token budget with a thinking level; older models
+ * accept a zero token budget. Getting this wrong silently adds 30s+ of latency.
+ */
+function thinkingConfigFor(model) {
+  if (/^gemini-(3\.[6-9]|4)/.test(model)) return { thinkingConfig: { thinkingLevel: 'low' } };
+  if (/^gemini-(2\.5|3\.1|3\.5)/.test(model)) return { thinkingConfig: { thinkingBudget: 0 } };
+  return {};
+}
+
+/**
  * Free tiers rate-limit per model. Remember which model last worked and park
  * rate-limited models for a few minutes, so a burst of turns does not spend
  * five failed requests before reaching one with quota left.
@@ -47,7 +57,7 @@ async function callOnce({ model, apiKey, system, user, signal }) {
       maxOutputTokens: 1200,
       responseMimeType: 'application/json',
       responseSchema: RESPONSE_SCHEMA,
-      ...(/gemini-(2\.5|3|4)/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      ...thinkingConfigFor(model),
     },
   };
 

@@ -105,8 +105,8 @@ cp .env.example .env
 GEMINI_API_KEY=your_key_here
 # optional extra keys, rotated automatically when one is rate-limited
 GEMINI_API_KEYS=
-GEMINI_MODEL=gemini-3.7-flash
-GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite
+GEMINI_MODEL=gemini-3.5-flash
+GEMINI_FALLBACK_MODELS=gemini-3.7-flash,gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite
 STATE_SECRET=any-long-random-string
 ALLOWED_ORIGINS=http://localhost:5173
 PORT=8787
@@ -153,8 +153,8 @@ npx vercel --prod
 - Root directory: `backend`
 - Environment variables (Project → Settings → Environment Variables):
   - `GEMINI_API_KEY`
-  - `GEMINI_MODEL=gemini-3.7-flash`
-  - `GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite`
+  - `GEMINI_MODEL=gemini-3.5-flash`
+  - `GEMINI_FALLBACK_MODELS=gemini-3.7-flash,gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite`
   - `GEMINI_API_KEYS` (optional extra keys)
   - `STATE_SECRET=<random string>`
   - `ALLOWED_ORIGINS=https://<your-frontend>.vercel.app`
