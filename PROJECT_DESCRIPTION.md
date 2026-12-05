@@ -1,3 +1,13 @@
 # Project description (≤150 words)
 
-Halfstep is a Socratic AI tutor for Binary Search that refuses to hand over the answer. The practice workspace is the entry point: nine indexed tiles, a visible target, three-attempt and two-hint counters, and an answer editor. Gemini assesses each trace against the supplied concept card and returns structured JSON naming the misconception and one focused question. The application — not the model — enforces turns, hints, clarification, and the single reveal. Counters live in an HMAC-signed token, so injection cannot buy help and devtools tampering is rejected. Understanding labels are computed from the flow, making "Demonstrated Understanding", "Developing" and "Getting Started" exact by construction. On reveal, the rail becomes an animated 0–8 → 5–8 → 5 trace with step controls and an accessible table. A labelled scripted fallback keeps the prescribed flow alive during provider outages.
+Halfstep is a two-route learning companion for Binary Search. The landing page explains the
+idea with a keyboard-operable range-splitting demo; `/practice` opens directly into the
+official exercise. Learners answer in prose, structured trace rows, or code, and compare
+frozen attempts. A persistent inspector moves an orange midpoint as they type, draws their
+bounds, and later replays the official 4, 6, 5 trace. Gemini assesses the reasoning against
+the concept card and replies in Auto, English, Hindi, Kannada, Tamil, Telugu, Marathi,
+Bengali, Urdu, or Hinglish; labels stay English. An optional C++/Python/Java/JavaScript
+editor offers server-side translation that preserves the learner’s algorithm and mistakes.
+Run state is signed and enforced server-side; history, drafts, and the unfinished run resume
+from sessionStorage without resending turns. Start New Run clears the run while keeping the
+reply language.

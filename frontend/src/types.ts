@@ -82,13 +82,6 @@ export interface ConceptCard {
   limits: { maxTurns: number; maxHints: number; maxClarifications: number };
 }
 
-export interface AttemptEntry {
-  id: string;
-  turn: number;
-  text: string;
-  kind: 'attempt' | 'solution';
-}
-
 export interface ChatItem {
   id: string;
   role: 'learner' | 'tutor';
@@ -98,4 +91,51 @@ export interface ChatItem {
   misconception?: string;
   solution?: Solution;
   degraded?: boolean;
+}
+
+/* ----------------------------- Live trace ----------------------------- */
+
+export type CodeLanguage = 'cpp' | 'python' | 'java' | 'javascript';
+export type DecisionKind = '' | 'new-low' | 'new-high' | 'found';
+
+export interface TraceRow {
+  id: string;
+  low: string;
+  high: string;
+  mid: string;
+  value: string;
+  decision: DecisionKind;
+  decisionValue: string;
+}
+
+export interface TraceDraft {
+  rows: TraceRow[];
+  finalIndex: string;
+  inspected: string;
+}
+
+export interface CodeDraft {
+  language: CodeLanguage;
+  code: string;
+}
+
+export interface Submission {
+  id: string;
+  turn: number;
+  text: string;
+  rows: TraceRow[];
+  finalIndex: string;
+  inspected: string;
+  code: CodeDraft | null;
+  kind: 'attempt' | 'solution';
+}
+
+/* ---------------------------- Preferences ---------------------------- */
+
+export type ReplyMode = 'auto' | 'explicit';
+
+export interface ReplyPreference {
+  mode: ReplyMode;
+  language: string;
+  custom?: string;
 }

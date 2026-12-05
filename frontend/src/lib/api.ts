@@ -1,4 +1,11 @@
-import type { ConceptCard, TurnResponse } from '../types';
+import type {
+  CodeDraft,
+  CodeLanguage,
+  ConceptCard,
+  RunView,
+  TraceDraft,
+  TurnResponse,
+} from '../types';
 
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
@@ -15,9 +22,9 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    response = await fetch(`${BASE}${path}`, {
       ...init,
       headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     });
@@ -29,10 +36,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
-  const data = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  const data = (await response.json().catch(() => null)) as
+    | { error?: string; message?: string }
+    | null;
 
-  if (!res.ok) {
-    throw new ApiError(res.status, data?.error, data?.message || 'Something went wrong. Please try again.');
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      data?.error,
+      data?.message || 'Something went wrong. Please try again.'
+    );
   }
 
   return data as T;
@@ -44,18 +57,53 @@ export interface Health {
   aiConfigured: boolean;
 }
 
+export interface MessagePayload {
+  token: string;
+  message: string;
+  trace: TraceDraft | null;
+  code: CodeDraft | null;
+  replyLanguage: string;
+}
+
+export interface ConvertResponse {
+  code?: string;
+  needsMore?: boolean;
+  message?: string;
+}
+
 export const api = {
   card: () => request<ConceptCard>('/api/concept-card'),
   health: () => request<Health>('/api/health'),
+
   start: () => request<TurnResponse>('/api/run', { method: 'POST', body: '{}' }),
-  message: (token: string, message: string) =>
+
+  message: (payload: MessagePayload) =>
     request<TurnResponse>('/api/run/message', {
       method: 'POST',
-      body: JSON.stringify({ token, message }),
+      body: JSON.stringify({
+        token: payload.token,
+        message: payload.message,
+        trace: payload.trace,
+        code: payload.code,
+        replyLanguage: payload.replyLanguage,
+      }),
     }),
-  solution: (token: string) =>
+
+  solution: (token: string, replyLanguage: string) =>
     request<TurnResponse>('/api/run/solution', {
       method: 'POST',
+      body: JSON.stringify({ token, replyLanguage }),
+    }),
+
+  runState: (token: string) =>
+    request<{ state: RunView }>('/api/run/state', {
+      method: 'POST',
       body: JSON.stringify({ token }),
+    }),
+
+  convert: (code: string, from: CodeLanguage, to: CodeLanguage) =>
+    request<ConvertResponse>('/api/convert', {
+      method: 'POST',
+      body: JSON.stringify({ code, from, to }),
     }),
 };

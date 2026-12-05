@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { SOLUTION, solutionForClient } from './conceptCard.js';
+import { localizedRedirects } from './languages.js';
 import { buildTurnPrompt, SYSTEM_PROMPT } from './prompts.js';
 import {
   FALLBACK_NOTICE,
-  REDIRECTS,
   defaultEvidence,
   defaultNextStep,
   greetingMessage,
@@ -21,6 +21,43 @@ export class RunCompleteError extends Error {
 }
 
 const tutor = (kind, content, extra = {}) => ({ role: 'tutor', kind, content, ...extra });
+
+const clip = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+const CODE_LANGUAGES = new Set(['cpp', 'python', 'java', 'javascript']);
+
+function sanitiseTrace(trace) {
+  if (!trace || typeof trace !== 'object') return null;
+
+  const rows = (Array.isArray(trace.rows) ? trace.rows.slice(0, 6) : [])
+    .map((row) => ({
+      low: clip(row?.low, 12),
+      high: clip(row?.high, 12),
+      mid: clip(row?.mid, 12),
+      value: clip(row?.value, 12),
+      decision: ['new-low', 'new-high', 'found'].includes(row?.decision) ? row.decision : '',
+      decisionValue: clip(row?.decisionValue, 12),
+    }))
+    .filter((row) => Object.values(row).some(Boolean));
+
+  const finalIndex = clip(trace.finalIndex, 12);
+  const inspected = clip(trace.inspected, 12);
+
+  if (rows.length === 0 && !finalIndex && !inspected) return null;
+  return { rows, finalIndex, inspected };
+}
+
+function sanitiseCode(code) {
+  if (!code || typeof code.code !== 'string') return null;
+
+  const source = code.code.slice(0, 8000);
+  if (!source.trim()) return null;
+
+  return {
+    language: CODE_LANGUAGES.has(code.language) ? code.language : 'javascript',
+    code: source,
+  };
+}
 
 const sanitise = (raw) =>
   String(raw ?? '')
@@ -176,10 +213,10 @@ function giveHint(s, aiResult) {
   ];
 }
 
-function applyAssessment(s, aiResult) {
+function applyAssessment(s, aiResult, replyLanguage = 'English') {
   if (aiResult.isSolutionRequest) {
     return revealRun(s, {
-      bridge: aiResult.message || 'Sure — here is the worked solution for the array on screen.',
+      bridge: aiResult.message || localizedRedirects(replyLanguage).solution,
       evidence: aiResult.evidence,
       nextStep: aiResult.nextStep,
       gap: aiResult.misconception,
@@ -195,7 +232,7 @@ function applyAssessment(s, aiResult) {
       if (canClarify(s) && aiResult.hintLevel === 0) {
         s.clarificationUsed = true;
         return [
-          tutor('clarification', aiResult.message || REDIRECTS.empty, {
+          tutor('clarification', aiResult.message || localizedRedirects(replyLanguage).empty, {
             clarificationUsed: true,
           }),
         ];
@@ -206,10 +243,10 @@ function applyAssessment(s, aiResult) {
     case 'off_topic':
       return s.turn >= LIMITS.maxTurns
         ? revealRun(s, {
-            bridge: REDIRECTS.off_topic,
+            bridge: localizedRedirects(replyLanguage).offTopic,
             reason: 'The final attempt was off-topic, so the worked solution was revealed.',
           })
-        : [tutor('redirect', REDIRECTS.off_topic)];
+        : [tutor('redirect', localizedRedirects(replyLanguage).offTopic)];
 
     default:
       return giveHint(s, aiResult);
@@ -237,11 +274,20 @@ function applyFallback(s, error) {
  * Handle one learner turn. All limits are applied here, after the model answers,
  * so no prompt or injection can move the counters past 3 turns / 2 hints / 1 clarification.
  */
-export async function handleMessage(state, rawMessage, { ai, now = Date.now(), maxLength = 2000 } = {}) {
+export async function handleMessage(
+  state,
+  rawMessage,
+  { ai, now = Date.now(), maxLength = 2000, trace, code, replyLanguage = 'English' } = {}
+) {
   const s = clone(state);
   if (s.status !== 'active') throw new RunCompleteError();
 
   const message = sanitise(rawMessage).slice(0, maxLength);
+  const safeTrace = sanitiseTrace(trace);
+  const safeCode = sanitiseCode(code);
+  const language = clip(replyLanguage, 40) || 'English';
+  const copy = localizedRedirects(language);
+  const hasEvidence = Boolean(message || safeTrace || safeCode);
   s.turn = Math.min(s.turn + 1, LIMITS.maxTurns);
   s.updatedAt = now;
 
@@ -253,42 +299,42 @@ export async function handleMessage(state, rawMessage, { ai, now = Date.now(), m
   };
 
   // Deterministic guards that must never reach the model.
-  if (!message) {
+  if (!hasEvidence) {
     const messages =
       s.turn >= LIMITS.maxTurns
         ? revealRun(s, {
-            bridge: REDIRECTS.empty,
+            bridge: copy.empty,
             reason: 'The final attempt was empty, so the worked solution was revealed.',
           })
-        : [tutor('redirect', REDIRECTS.empty)];
+        : [tutor('redirect', copy.empty)];
     record(s, 'learner', '(empty message)');
     return finish(messages, { guarded: 'empty' });
   }
 
-  if (looksLikeInjection(message)) {
+  if (message && looksLikeInjection(message)) {
     const messages =
       s.turn >= LIMITS.maxTurns
         ? revealRun(s, {
-            bridge: REDIRECTS.injection,
+            bridge: copy.injection,
             reason: 'The final attempt tried to change the tutor’s rules, so the worked solution was revealed instead.',
           })
-        : [tutor('redirect', REDIRECTS.injection)];
+        : [tutor('redirect', copy.injection)];
     record(s, 'learner', message);
     return finish(messages, { guarded: 'injection' });
   }
 
-  if (looksLikeSolutionRequest(message)) {
+  if (message && looksLikeSolutionRequest(message)) {
     record(s, 'learner', message);
     return finish(
       revealRun(s, {
         reason: 'You asked to see the worked solution.',
-        bridge: 'Of course — here is the worked solution. Read it against the attempt you had in mind.',
+        bridge: copy.solution,
       }),
       { guarded: 'solution_request' }
     );
   }
 
-  record(s, 'learner', message);
+  record(s, 'learner', message || '(no written explanation)');
 
   let aiResult = null;
   let failure = null;
@@ -296,7 +342,14 @@ export async function handleMessage(state, rawMessage, { ai, now = Date.now(), m
     failure = new Error('AI provider is not configured');
   } else {
     try {
-      aiResult = await ai({ system: SYSTEM_PROMPT, user: buildTurnPrompt(s, message) });
+      aiResult = await ai({
+        system: SYSTEM_PROMPT,
+        user: buildTurnPrompt(s, message || '(no written explanation)', {
+          trace: safeTrace,
+          code: safeCode,
+          replyLanguage: language,
+        }),
+      });
     } catch (err) {
       failure = err;
     }
@@ -306,11 +359,14 @@ export async function handleMessage(state, rawMessage, { ai, now = Date.now(), m
     return finish(applyFallback(s, failure), { degraded: true });
   }
 
-  return finish(applyAssessment(s, aiResult), { provider: aiResult.provider || 'gemini', model: aiResult.model });
+  return finish(applyAssessment(s, aiResult, language), {
+    provider: aiResult.provider || 'gemini',
+    model: aiResult.model,
+  });
 }
 
 /** The explicit "Show Solution" control. Counts as the current learner turn and ends the run. */
-export function handleSolution(state, { now = Date.now() } = {}) {
+export function handleSolution(state, { now = Date.now(), replyLanguage = 'English' } = {}) {
   const s = clone(state);
   if (s.status !== 'active') throw new RunCompleteError();
 
@@ -320,7 +376,7 @@ export function handleSolution(state, { now = Date.now() } = {}) {
 
   const messages = revealRun(s, {
     reason: 'You used the Show Solution control.',
-    bridge: 'Here is the worked solution — follow each boundary update against your own attempt.',
+    bridge: localizedRedirects(replyLanguage).solution,
   });
   return { state: s, messages, summary: s.summary, meta: { guarded: 'show_solution' } };
 }

@@ -12,22 +12,11 @@ export class ProviderError extends Error {
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * Gemini 3.6+ replaced the token budget with a thinking level; older models
- * accept a zero token budget. Getting this wrong silently adds 30s+ of latency.
- */
-function thinkingConfigFor(model) {
-  if (/^gemini-(3\.[6-9]|4)/.test(model)) return { thinkingConfig: { thinkingLevel: 'low' } };
-  if (/^gemini-(2\.5|3\.1|3\.5)/.test(model)) return { thinkingConfig: { thinkingBudget: 0 } };
-  return {};
-}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Free tiers rate-limit per model. Remember which model last worked and park
- * rate-limited models for a few minutes, so a burst of turns does not spend
- * five failed requests before reaching one with quota left.
+ * rate-limited models for a few minutes.
  */
 const MODEL_COOLDOWN_MS = 5 * 60 * 1000;
 const modelCooldownUntil = new Map();
@@ -38,13 +27,21 @@ function orderModels(models) {
   const ready = models.filter((model) => (modelCooldownUntil.get(model) ?? 0) < now);
   const cooling = models.filter((model) => (modelCooldownUntil.get(model) ?? 0) >= now);
   const ordered = [...ready, ...cooling];
+
   if (preferredModel && ordered.includes(preferredModel)) {
     return [preferredModel, ...ordered.filter((model) => model !== preferredModel)];
   }
   return ordered;
 }
 
-async function callOnce({ model, apiKey, system, user, signal }) {
+/** Gemini 3.6+ uses a thinking level; 2.5/3.1/3.5 accept a zero token budget. */
+function thinkingConfigFor(model) {
+  if (/^gemini-(3\.[6-9]|4)/.test(model)) return { thinkingConfig: { thinkingLevel: 'low' } };
+  if (/^gemini-(2\.5|3\.1|3\.5)/.test(model)) return { thinkingConfig: { thinkingBudget: 0 } };
+  return {};
+}
+
+async function callOnce({ model, apiKey, system, user, signal, schema, temperature, maxOutputTokens }) {
   const cfg = getConfig();
   const url = `${ENDPOINT}/${encodeURIComponent(model)}:generateContent`;
 
@@ -52,35 +49,34 @@ async function callOnce({ model, apiKey, system, user, signal }) {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: {
-      temperature: 0.35,
+      temperature,
       topP: 0.9,
-      maxOutputTokens: 1200,
+      maxOutputTokens,
       responseMimeType: 'application/json',
-      responseSchema: RESPONSE_SCHEMA,
+      responseSchema: schema,
       ...thinkingConfigFor(model),
     },
   };
 
-  const res = await fetch(url, {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body),
     signal: signal ?? AbortSignal.timeout(cfg.timeoutMs),
   });
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    const retryable = res.status === 429 || res.status >= 500 || res.status === 408;
-    throw new ProviderError(`Gemini ${res.status}: ${text.slice(0, 300)}`, {
-      status: res.status,
-      retryable,
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw new ProviderError(`Gemini ${response.status}: ${text.slice(0, 300)}`, {
+      status: response.status,
+      retryable: response.status === 429 || response.status >= 500 || response.status === 408,
     });
   }
 
-  const data = await res.json();
+  const data = await response.json();
   const candidate = data?.candidates?.[0];
   const parts = candidate?.content?.parts || [];
-  const raw = parts.map((p) => p.text || '').join('').trim();
+  const raw = parts.map((part) => part.text || '').join('').trim();
 
   if (!raw) {
     const reason = data?.promptFeedback?.blockReason || candidate?.finishReason || 'empty response';
@@ -102,49 +98,45 @@ function extractJson(raw) {
   }
 }
 
-function normalise(parsed) {
-  const allowed = new Set(['correct', 'partial', 'incorrect', 'off_topic', 'clarify']);
-  const assessment = allowed.has(String(parsed.assessment)) ? parsed.assessment : 'partial';
-  const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-
-  return {
-    assessment,
-    isSolutionRequest: parsed.is_solution_request === true,
-    misconception: clip(parsed.misconception, 90),
-    message: clip(parsed.message, 900),
-    hintLevel: Math.max(0, Math.min(2, Number(parsed.hint_level) || 0)),
-    evidence: clip(parsed.evidence, 400),
-    nextStep: clip(parsed.next_step, 300),
-  };
-}
-
 /**
- * Ask the tutor model for a structured assessment.
- * Retries once per model, tries the fallback model on 404, then throws so the
- * caller can serve the clearly-labelled scripted fallback.
+ * Structured generation shared by the tutor and the code converter.
+ * Rotates across keys and models; returns parsed JSON.
  */
-export async function askTutor({ system, user, signal }) {
+export async function askStructured({
+  system,
+  user,
+  schema,
+  temperature = 0.35,
+  maxOutputTokens = 1200,
+  signal,
+}) {
   const cfg = getConfig();
   const keys = cfg.apiKeys.length > 0 ? cfg.apiKeys : [cfg.apiKey].filter(Boolean);
   if (keys.length === 0) throw new ProviderError('GEMINI_API_KEY is not configured', { retryable: false });
 
-  // Different models carry separate free-tier quotas, so rotate on 429.
   const models = orderModels([...new Set([cfg.model, ...cfg.fallbackModels].filter(Boolean))]);
   let lastError;
 
-  // Rotate keys first (separate per-key quotas), then the fallback model.
   for (const apiKey of keys) {
     for (const model of models) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const raw = await callOnce({ model, apiKey, system, user, signal });
+          const raw = await callOnce({
+            model,
+            apiKey,
+            system,
+            user,
+            signal,
+            schema,
+            temperature,
+            maxOutputTokens,
+          });
           preferredModel = model;
-          return { ...normalise(extractJson(raw)), model, provider: 'gemini' };
+          return { data: extractJson(raw), model };
         } catch (err) {
           lastError = err;
-          if (err?.status === 404) break; // model unavailable, try the next one
+          if (err?.status === 404) break;
           if (err?.status === 429) {
-            // separate quota per model: park it briefly, try the next one
             modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
             if (preferredModel === model) preferredModel = null;
             break;
@@ -157,4 +149,31 @@ export async function askTutor({ system, user, signal }) {
   }
 
   throw lastError ?? new ProviderError('Unknown provider failure');
+}
+
+function normalise(parsed) {
+  const allowed = new Set(['correct', 'partial', 'incorrect', 'off_topic', 'clarify']);
+  const assessment = allowed.has(String(parsed.assessment)) ? parsed.assessment : 'partial';
+  const clip = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+  return {
+    assessment,
+    isSolutionRequest: parsed.is_solution_request === true,
+    misconception: clip(parsed.misconception, 90),
+    message: clip(parsed.message, 900),
+    hintLevel: Math.max(0, Math.min(2, Number(parsed.hint_level) || 0)),
+    evidence: clip(parsed.evidence, 400),
+    nextStep: clip(parsed.next_step, 300),
+  };
+}
+
+export async function askTutor({ system, user, signal }) {
+  const { data, model } = await askStructured({
+    system,
+    user,
+    schema: RESPONSE_SCHEMA,
+    signal,
+  });
+
+  return { ...normalise(data), model, provider: 'gemini' };
 }

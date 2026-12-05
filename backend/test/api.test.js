@@ -13,8 +13,8 @@ const aiOk = async () => ({
   provider: 'stub',
 });
 
-async function withServer(ai, fn) {
-  const app = createApp({ ai });
+async function withServer(ai, fn, convert) {
+  const app = createApp(convert ? { ai, convert } : { ai });
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   const { port } = server.address();
@@ -129,4 +129,40 @@ test('unknown route returns JSON 404', async () => {
     const body = await res.json();
     assert.equal(body.error, 'not_found');
   });
+});
+
+test('run state endpoint returns authoritative public state', async () => {
+  await withServer(aiOk, async (base) => {
+    const created = await (await post(base, '/api/run', {})).json();
+    const res = await post(base, '/api/run/state', { token: created.token });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.state.turn, 0);
+    assert.equal(body.state.status, 'active');
+    assert.equal(body.token, undefined);
+  });
+});
+
+test('converter validates input and returns only translated code', async () => {
+  await withServer(
+    aiOk,
+    async (base) => {
+      const empty = await post(base, '/api/convert', { code: '   ', from: 'cpp', to: 'python' });
+      assert.equal(empty.status, 400);
+
+      const same = await post(base, '/api/convert', { code: 'int x;', from: 'cpp', to: 'cpp' });
+      assert.equal(same.status, 400);
+
+      const ok = await post(base, '/api/convert', {
+        code: 'for (int i=0;i<n;i++) {}',
+        from: 'cpp',
+        to: 'python',
+      });
+      assert.equal(ok.status, 200);
+      const body = await ok.json();
+      assert.equal(body.code, 'for i in range(n):\n    pass');
+      assert.equal(body.message, undefined);
+    },
+    async () => ({ code: 'for i in range(n):\n    pass' })
+  );
 });

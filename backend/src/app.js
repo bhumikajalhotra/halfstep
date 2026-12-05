@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { getConfig } from './config.js';
 import { conceptCardForClient } from './conceptCard.js';
+import { CODE_LANGUAGES, convertCode } from './converter.js';
 import { handleMessage, handleSolution, startRun } from './flow.js';
 import { askTutor } from './gemini.js';
 import { publicState, signState, verifyState } from './state.js';
@@ -43,7 +44,7 @@ function corsOptions() {
   };
 }
 
-export function createApp({ ai = askTutor } = {}) {
+export function createApp({ ai = askTutor, convert = convertCode } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -76,6 +77,17 @@ export function createApp({ ai = askTutor } = {}) {
     });
   });
 
+  app.post('/api/run/state', rateLimit, (req, res) => {
+    const state = verifyState(req.body?.token);
+    if (!state) {
+      return res.status(401).json({
+        error: 'invalid_run',
+        message: 'This run has expired or was tampered with. Start a new run.',
+      });
+    }
+    return res.json({ state: publicState(state) });
+  });
+
   const loadState = (req, res) => {
     const state = verifyState(req.body?.token);
     if (!state) {
@@ -93,7 +105,7 @@ export function createApp({ ai = askTutor } = {}) {
       const state = loadState(req, res);
       if (!state) return;
 
-      const { message } = req.body || {};
+      const { message, trace, code, replyLanguage } = req.body || {};
       if (message !== undefined && typeof message !== 'string') {
         return res.status(400).json({ error: 'bad_request', message: 'Message must be text.' });
       }
@@ -101,6 +113,9 @@ export function createApp({ ai = askTutor } = {}) {
       const result = await handleMessage(state, message ?? '', {
         ai,
         maxLength: getConfig().maxMessageLength,
+        trace,
+        code,
+        replyLanguage,
       });
 
       return res.json({
@@ -123,7 +138,7 @@ export function createApp({ ai = askTutor } = {}) {
     if (!state) return;
 
     try {
-      const result = handleSolution(state);
+      const result = handleSolution(state, { replyLanguage: req.body?.replyLanguage });
       return res.json({
         token: signState(result.state),
         state: publicState(result.state),
@@ -136,6 +151,37 @@ export function createApp({ ai = askTutor } = {}) {
         return res.status(409).json({ error: 'run_complete', message: err.message });
       }
       return res.status(500).json({ error: 'server_error', message: 'Something went wrong.' });
+    }
+  });
+
+  app.post('/api/convert', rateLimit, async (req, res) => {
+    const { code, from, to } = req.body || {};
+
+    if (typeof code !== 'string' || !code.trim()) {
+      return res.status(400).json({ error: 'empty_code', message: 'Add some code before converting.' });
+    }
+    if (code.length > 8000) {
+      return res.status(413).json({ error: 'code_too_long', message: 'Please keep code under 8000 characters.' });
+    }
+    if (!CODE_LANGUAGES[from] || !CODE_LANGUAGES[to]) {
+      return res.status(400).json({ error: 'bad_language', message: 'Unsupported source or target language.' });
+    }
+    if (from === to) {
+      return res.status(400).json({ error: 'same_language', message: 'Choose a different target language.' });
+    }
+
+    try {
+      const result = await convert({ code, from, to });
+      return res.json(result);
+    } catch (err) {
+      if (err?.status === 400) {
+        return res.status(400).json({ error: 'bad_request', message: err.message });
+      }
+      console.error('[halfstep] conversion failed:', err?.message || err);
+      return res.status(502).json({
+        error: 'conversion_unavailable',
+        message: 'The converter is unavailable right now. Your code is unchanged — try again in a moment.',
+      });
     }
   });
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { cn } from '../lib/cn';
 import type { ConceptCard } from '../types';
-import { SplitCircle } from './SplitCircle';
+import { Pebble } from './Pebble';
 import { XIcon } from './icons';
 
 interface ConceptDrawerProps {
@@ -70,7 +70,7 @@ export function ConceptDrawer({ open, onClose, card, highlightRule = 0 }: Concep
       >
         <div className="flex items-center justify-between border-b border-aubergine/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <SplitCircle className="h-4 w-4" />
+            <Pebble className="h-5 w-5" />
             <h2 id="concept-title" className="font-serif text-[20px] font-semibold">
               Concept Card
             </h2>

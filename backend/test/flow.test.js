@@ -221,3 +221,52 @@ test('hints never exceed the hard limit even if the model keeps asking to hint',
   }
   assert.equal(s.hints, LIMITS.maxHints);
 });
+
+test('trace-only submission reaches the model with the learner rows', async () => {
+  const { state } = startRun();
+  let captured = '';
+  const ai = async ({ user }) => {
+    captured = user;
+    return aiPartial;
+  };
+  const res = await handleMessage(state, '', {
+    ai,
+    trace: {
+      rows: [{ low: '0', high: '8', mid: '4', value: '23', decision: 'new-low', decisionValue: '5' }],
+      finalIndex: '5',
+      inspected: '3',
+    },
+  });
+  assert.equal(res.state.turn, 1);
+  assert.equal(res.state.hints, 1);
+  assert.match(captured, /structured trace/i);
+  assert.match(captured, /mid=4/);
+  assert.match(captured, /no written explanation/i);
+});
+
+test('code-only submission is not treated as an empty turn', async () => {
+  const { state } = startRun();
+  let captured = '';
+  const ai = async ({ user }) => {
+    captured = user;
+    return aiPartial;
+  };
+  const res = await handleMessage(state, '', {
+    ai,
+    code: { language: 'python', code: 'def f(a):\n  return a[0]' },
+  });
+  assert.equal(res.state.turn, 1);
+  assert.equal(res.state.meta, undefined);
+  assert.match(captured, /Language: python/);
+});
+
+test('reply language is passed to the model instructions', async () => {
+  const { state } = startRun();
+  let captured = '';
+  const ai = async ({ user }) => {
+    captured = user;
+    return aiPartial;
+  };
+  await handleMessage(state, 'I checked index 4', { ai, replyLanguage: 'Kannada' });
+  assert.match(captured, /Kannada/);
+});
