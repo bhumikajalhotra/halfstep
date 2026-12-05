@@ -9,6 +9,33 @@ Two routes, one learning companion for the official **Binary Search** exercise:
 
 No login, profile, or archive. Everything a judge needs is on the practice screen.
 
+## Submission notes
+
+**Chosen vertical:** *Teach, Don’t Tell* — a Socratic AI learning companion for the official
+Binary Search Concept Card.
+
+**Approach and logic:** The Concept Card is the single source of truth. Gemini assesses the
+learner’s prose, structured trace rows, and optional code, and returns strict JSON. The Express
+application — not the model — enforces three learner turns, two progressive hints, one neutral
+clarification, the single authorised reveal, and the final understanding labels.
+
+**How it works:** `/` introduces the exercise with an independent range-splitting demo.
+`/practice` opens directly into the official problem. The learner can submit prose, editable
+trace rows, and/or code as one turn. The persistent inspector renders only stated values,
+moves the midpoint pointer, and later replays the official 17-state trace. Attempts are frozen
+for comparison, the run resumes from `sessionStorage` after a refresh, and the tutor can reply
+in the selected language. Code conversion is a separate server-side translation endpoint.
+
+**Assumptions:** one fixed topic and array; no accounts or personal data; resume is per browser
+tab; code is never executed; the free provider tier may rate-limit, in which case a clearly
+labelled scripted fallback keeps the flow usable; array values, formulas and identifiers remain
+unchanged across languages, while the official labels stay English.
+
+**Verification:** `cd backend && npm test` (35 tests) plus manual checks of a first-turn
+success, incorrect → correct, three unsuccessful turns, Show Solution, empty / off-topic /
+injection inputs, live trace, compare, resume, both language cases, code conversion, and
+1440 × 900 / 390 px layouts.
+
 ---
 
 ## The flow

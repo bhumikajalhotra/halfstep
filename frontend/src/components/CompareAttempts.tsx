@@ -29,7 +29,7 @@ export function CompareAttempts({ submissions }: { submissions: Submission[] }) 
                 className="mt-1.5 text-[13.5px] leading-relaxed text-plum/85"
                 dir="auto"
               >
-                {submission.text.trim() ? `“${submission.text}”` : 'No written explanation.'}
+                {submission.text.trim() ? `“${submission.text}”` : 'No text submitted.'}
               </p>
             </div>
           ))}

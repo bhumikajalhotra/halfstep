@@ -262,14 +262,9 @@ export function Practice({
   const greeting = messages.find((item) => item.kind === 'greeting');
 
   const historyEntries = useMemo(() => {
-    const attemptsWithText = submissions.filter((submission) => submission.kind === 'attempt');
-    return attemptsWithText.length > 1 || (completed && submissions.length > 0);
+    const attemptSubmissions = submissions.filter((submission) => submission.kind === 'attempt');
+    return attemptSubmissions.length > 1 || (completed && submissions.length > 0);
   }, [submissions, completed]);
-
-  const evidenceAvailable =
-    draftText.trim().length > 0 ||
-    traceHasContent(trace) ||
-    Boolean(code?.code.trim());
 
   const resolvedLanguage = (text: string) =>
     resolveReplyLanguage({
@@ -318,7 +313,7 @@ export function Practice({
   };
 
   const submit = async () => {
-    if (!token || busy || view?.status !== 'active' || !evidenceAvailable) return false;
+    if (!token || busy || view?.status !== 'active') return false;
 
     const language = resolvedLanguage(draftText);
     const optimisticId = crypto.randomUUID();
@@ -326,7 +321,9 @@ export function Practice({
       ? draftText
       : traceHasContent(trace)
         ? 'Structured trace submitted'
-        : 'Code submitted';
+        : code?.code.trim()
+          ? 'Code submitted'
+          : 'No text submitted';
 
     setBusy(true);
     setError(null);
@@ -448,7 +445,7 @@ export function Practice({
         ? 'Structured trace submitted.'
         : lastAttempt.code
           ? 'Code submitted.'
-          : 'No written explanation.'
+          : 'No text submitted.'
       : '';
 
   const actionForSummary: 'replay' | 'concept' | 'fresh' = solution
@@ -685,7 +682,7 @@ export function Practice({
                   <button
                     type="button"
                     onClick={() => void submit()}
-                    disabled={busy || !evidenceAvailable}
+                    disabled={busy}
                     className="btn-accent rounded-md px-4 py-2.5 text-[13px] font-medium"
                   >
                     {busy ? 'Checking…' : 'Submit Attempt'}
@@ -818,10 +815,12 @@ function HistoryDisclosure({
 }) {
   if (submissions.length === 0) return null;
 
+  const attemptCount = submissions.filter((submission) => submission.kind === 'attempt').length;
+
   return (
     <details className={`panel px-4 py-2 ${className}`}>
       <summary className="cursor-pointer select-none text-[12px] font-medium text-ink transition hover:text-aubergine">
-        View earlier attempts ({submissions.length})
+        {attemptCount > 1 ? `View earlier attempts (${submissions.length})` : 'View run history'}
       </summary>
 
       <ol className="mt-3 space-y-3 border-l border-line pl-3">

@@ -103,24 +103,30 @@ export function Landing({ navigate, theme, onToggleTheme, onOpenConcept }: Landi
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <button
-                type="button"
-                onClick={start}
+              <a
+                href="/practice"
+                onClick={(event) => {
+                  event.preventDefault();
+                  start();
+                }}
                 className="btn-solid inline-flex items-center gap-2 rounded-md px-5 py-3 text-[13.5px] font-medium"
               >
                 Start Practice
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </a>
 
               {resumable && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/practice')}
+                <a
+                  href="/practice"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate('/practice');
+                  }}
                   className="inline-flex items-center gap-1.5 text-[13px] font-medium text-aubergine underline-offset-4 hover:underline"
                 >
                   Continue Practice
                   <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                </a>
               )}
             </div>
           </section>
@@ -190,7 +196,7 @@ export function Landing({ navigate, theme, onToggleTheme, onOpenConcept }: Landi
                       className={`absolute rounded-full border transition-all duration-500 ${
                         active
                           ? 'border-[#F7F1E4] bg-gradient-to-b from-[#F6EFDF] via-[#EFE6D3] to-[#DFD3BA] opacity-100'
-                          : 'border-[#DFD5C2] bg-gradient-to-b from-[#E9E0CD] via-[#E2D8C3] to-[#D4C8B1] opacity-80'
+                          : 'border-[#DFD5C2] bg-gradient-to-b from-[#E9E0CD] via-[#E2D8C3] to-[#D4C8B1] opacity-85'
                       } shadow-[0_24px_38px_-18px_rgba(0,0,0,0.55),inset_0_2px_0_rgba(255,255,255,0.65),inset_0_-7px_0_rgba(0,0,0,0.07)]`}
                       style={{
                         left: `${layer.left}%`,
