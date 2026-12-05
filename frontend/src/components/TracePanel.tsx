@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 import {
   clampCaret,
@@ -10,28 +9,9 @@ import {
 } from '../lib/trace';
 import type { ConceptCard, Submission, TraceDraft, TraceRow } from '../types';
 import type { Solution } from '../types';
-import { CheckIcon, ChevronLeft, ChevronRight } from './icons';
+import { WorkedReplay } from './WorkedReplay';
 
 type Practice = ConceptCard['practice'];
-type Phase = 'inspect' | 'discard';
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(() =>
-    typeof window === 'undefined'
-      ? false
-      : window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => setReduced(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
-
-  return reduced;
-}
-
 function ArrayBoard({
   practice,
   mid,
@@ -166,6 +146,7 @@ interface TracePanelProps {
   replayJump?: { step: number; nonce: number } | null;
   completed: boolean;
   onReview?: () => void;
+  replyLanguage: string;
 }
 
 export function TracePanel({
@@ -184,6 +165,7 @@ export function TracePanel({
   replayJump,
   completed,
   onReview,
+  replyLanguage,
 }: TracePanelProps) {
   return (
     <section
@@ -234,10 +216,11 @@ export function TracePanel({
       </div>
 
       {showWorked && solution ? (
-        <WorkedTrace
+        <WorkedReplay
           practice={practice}
           solution={solution}
-          replayJump={replayJump}
+          replyLanguage={replyLanguage}
+          jumpTo={replayJump}
           onReview={onReview}
         />
       ) : (
@@ -512,212 +495,6 @@ function YourTrace({
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-type Step = {
-  key: string;
-  low: number;
-  high: number;
-  mid: number | null;
-  value: number | null;
-  nextLow: number;
-  nextHigh: number;
-  sentence: string;
-  found: boolean;
-};
-
-function WorkedTrace({
-  practice,
-  solution,
-  replayJump,
-  onReview,
-}: {
-  practice: Practice;
-  solution: Solution;
-  replayJump?: { step: number; nonce: number } | null;
-  onReview?: () => void;
-}) {
-  const reduced = useReducedMotion();
-  const last = practice.array.length - 1;
-
-  const steps = useMemo<Step[]>(() => {
-    const build: Step[] = [
-      {
-        key: 'start',
-        low: 0,
-        high: last,
-        mid: null,
-        value: null,
-        nextLow: 0,
-        nextHigh: last,
-        sentence: `Bounds 0–${last}. Find the middle before comparing.`,
-        found: false,
-      },
-    ];
-
-    solution.iterations.forEach((row, index) => {
-      const compare =
-        row.value === practice.target
-          ? `Target found at index ${row.mid}.`
-          : row.value < practice.target
-            ? `Since ${practice.target} > ${row.value}, set low = ${row.mid + 1}.`
-            : `Since ${practice.target} < ${row.value}, set high = ${row.mid - 1}.`;
-
-      const next = solution.iterations[index + 1];
-
-      build.push({
-        key: `iteration-${row.iteration}`,
-        low: row.low,
-        high: row.high,
-        mid: row.mid,
-        value: row.value,
-        nextLow: next ? next.low : row.low,
-        nextHigh: next ? next.high : row.high,
-        sentence: `Bounds ${row.low}–${row.high}, mid ${row.mid}, value ${row.value}. ${compare}`,
-        found: row.value === practice.target,
-      });
-    });
-
-    return build;
-  }, [solution.iterations, practice.target, last]);
-
-  const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<Phase>(reduced ? 'discard' : 'inspect');
-  const skipFade = useRef(false);
-
-  useEffect(() => {
-    setIndex(0);
-    setPhase(reduced ? 'discard' : 'inspect');
-  }, [solution, reduced]);
-
-  useEffect(() => {
-    if (reduced) {
-      setPhase('discard');
-      return;
-    }
-    if (skipFade.current) {
-      skipFade.current = false;
-      setPhase('discard');
-      return;
-    }
-    setPhase('inspect');
-    const timer = window.setTimeout(() => setPhase('discard'), 500);
-    return () => window.clearTimeout(timer);
-  }, [index, reduced]);
-
-  useEffect(() => {
-    if (!replayJump) return;
-    setIndex(Math.max(0, Math.min(steps.length - 1, replayJump.step)));
-  }, [replayJump, steps.length]);
-
-  const step = steps[Math.min(index, steps.length - 1)];
-  const isLast = index === steps.length - 1;
-  const dimRange =
-    phase === 'discard' ? { low: step.nextLow, high: step.nextHigh } : null;
-
-  return (
-    <div className="px-4 pb-4 pt-4">
-      <p className="font-serif text-[15px] italic text-ink">
-        The official midpoint sequence, one comparison at a time.
-      </p>
-
-      <ArrayBoard
-        practice={practice}
-        mid={step.mid}
-        bounds={{ low: step.low, high: step.high }}
-        marker={step.mid !== null ? 'Inspected midpoint' : null}
-        found={step.found}
-        dimRange={dimRange}
-      />
-
-      <div className="mt-3 rounded-md bg-stone/70 px-3 py-2.5">
-        <p className="text-[13.5px] leading-relaxed text-plum/85" aria-live="polite">
-          {step.sentence}
-        </p>
-      </div>
-
-      {isLast && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-pear px-3 py-2 text-onpear">
-          <CheckIcon className="h-4 w-4" />
-          <p className="text-[13px] font-semibold">
-            Found {solution.final.target} at index {solution.final.index}
-          </p>
-          <p className="text-[12px] text-onpear/70">
-            after {solution.final.inspected} inspections
-          </p>
-        </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            skipFade.current = true;
-            setIndex((current) => Math.max(0, current - 1));
-          }}
-          disabled={index === 0}
-          className="btn-outline inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] disabled:opacity-30"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" /> Back
-        </button>
-        <button
-          type="button"
-          onClick={() => setIndex((current) => Math.min(steps.length - 1, current + 1))}
-          disabled={isLast}
-          className="btn-solid inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] disabled:opacity-30"
-        >
-          Next <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-        <span className="font-mono text-[10.5px] text-ink">
-          {index + 1} / {steps.length}
-        </span>
-        {onReview && (
-          <button
-            type="button"
-            onClick={onReview}
-            className="ml-auto text-[11.5px] font-medium text-aubergine underline underline-offset-2"
-          >
-            Review your summary →
-          </button>
-        )}
-      </div>
-
-      <details className="mt-3 border-t border-line/70 pt-2.5">
-        <summary className="cursor-pointer text-[11.5px] text-ink hover:text-aubergine">
-          View the full trace table
-        </summary>
-        <div className="mt-2 overflow-x-auto rounded-md border border-line">
-          <table className="w-full min-w-[520px] border-collapse text-left">
-            <caption className="sr-only">
-              Official Binary Search trace for target {solution.final.target}.
-            </caption>
-            <thead>
-              <tr className="border-b border-line text-[9.5px] uppercase tracking-[0.1em] text-ink">
-                <th scope="col" className="px-2 py-1.5 font-medium">Iteration</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">low</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">high</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">mid</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">array[mid]</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">Decision</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono text-[10.5px]">
-              {solution.iterations.map((row) => (
-                <tr key={row.iteration} className="border-b border-line/60 last:border-0">
-                  <td className="px-2 py-1.5 text-ink">{row.iteration}</td>
-                  <td className="px-2 py-1.5">{row.low}</td>
-                  <td className="px-2 py-1.5">{row.high}</td>
-                  <td className="px-2 py-1.5 font-semibold">{row.mid}</td>
-                  <td className="px-2 py-1.5">{row.value}</td>
-                  <td className="px-2 py-1.5 font-sans text-[10.5px] text-ink">{row.decision}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
     </div>
   );
 }

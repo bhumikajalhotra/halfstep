@@ -106,8 +106,8 @@ export function currentStage(stages: LearningStage[]): LearningStage {
 export function relevantReplayStep(gap: string | undefined): number {
   const text = (gap ?? '').toLowerCase();
 
-  if (/final|index|inspect|elements|count/.test(text)) return 3;
-  if (/boundary|low|high|first mid|first comparison|start/.test(text)) return 1;
-  if (/second|later|remaining|iteration 2/.test(text)) return 2;
-  return 1;
+  // Indices in the detailed official replay (17 steps).
+  if (/final|index|inspect|elements|count/.test(text)) return 16;
+  if (/second|later|remaining|iteration 2/.test(text)) return 10;
+  return 5;
 }

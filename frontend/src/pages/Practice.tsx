@@ -436,6 +436,11 @@ export function Practice({
     setSelectedRowId(row.id);
   };
 
+  const replayLanguage =
+    replyPref.mode === 'explicit'
+      ? replyPref.custom?.trim() || replyPref.language
+      : lastReplyLanguage || 'English';
+
   const lastAttemptText = lastAttempt?.text.trim()
     ? lastAttempt.text
     : lastAttempt
@@ -588,7 +593,7 @@ export function Practice({
               {!busy &&
                 latestTutor.map((item) => <TutorReply key={item.id} item={item} />)}
 
-              {!busy && latestTutor.length === 0 && attempts.length === 0 && greeting && (
+              {!busy && !completed && !summary && latestTutor.length === 0 && attempts.length === 0 && greeting && (
                 <div className="flex gap-3">
                   <Pebble className="mt-1 h-10 w-10 shrink-0" />
                   <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm bg-lilac/70 px-4 py-3.5">
@@ -794,6 +799,7 @@ export function Practice({
                   setTraceMode('yours');
                   scrollTo('stage-review');
                 }}
+                replyLanguage={replayLanguage}
               />
             </div>
           </div>
