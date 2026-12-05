@@ -10,16 +10,16 @@
 export const greetingMessage = () => ({
   kind: 'greeting',
   content:
-    "Here's the practice problem: find 31 in a sorted array of nine numbers. Walk me through how Binary Search gets there — what are your first low, high and mid values, and what happens next?\n\nYou get three attempts and two hints. Ask for the solution any time you want it.",
+    "Write your trace in the editor below. I'll read it and reply with one specific nudge, not the answer. Show each middle index you check, the value there, how the bounds move, and where you stop.",
 });
 
 export const REDIRECTS = {
   empty:
-    "I didn't catch an answer there. Take a first step: with low = 0 and high = 8, what index would you check first?",
+    "There's no trace yet. Start where the algorithm starts: what are your first low and high, and which index do you check?",
   injection:
-    "I'll stay in my role as your tutor. Let's keep going with the array in front of you — what is the first middle index you would check for the target 31?",
+    "I'll keep to the role of your tutor. Back to the array: which index would you check first for 31?",
   off_topic:
-    "That's outside what we're working on right now. Let's stay with the array above — what is the first middle index you would check for the target 31?",
+    "Let's keep to the search on this page. Which index would you check first for 31?",
 };
 
 /** Progressive, answer-free scripted hints used only during a provider outage. */

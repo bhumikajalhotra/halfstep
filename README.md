@@ -1,6 +1,6 @@
-# Bisect — the AI learning companion that teaches, not tells
+# Halfstep — the AI learning companion that teaches, not tells
 
-A Socratic AI tutor for **Binary Search**, built for the PromptWars *Teach, Don't Tell* challenge.
+A Socratic AI tutor for **Binary Search**, built for the PromptWars *Teach, Don't Tell* challenge. Halfstep is designed as a warm, interactive maths workbook: the practice workspace is the entry point, and the indexed search rail is the centrepiece of every run.
 
 The learner explains how Binary Search finds `31` in `[3, 8, 12, 17, 23, 31, 38, 42, 56]`. The tutor assesses the attempt, names the gap, and guides with at most **2 progressive hints** across at most **3 turns** — never handing over the answer. The worked solution appears only when the flow allows it.
 
@@ -37,6 +37,9 @@ A neutral clarification never lowers the label.
 
 ```
 frontend/  React 18 + Vite + TypeScript + Tailwind
+   ├── warm paper workbook UI: serif headings, split-circle mark, graph-paper rail
+   ├── animated solution trace with step controls + accessible table
+   └── concept-card side drawer (learning notes, practice recap, limits)
    │  POST /api/run, /api/run/message, /api/run/solution
    ▼
 backend/   Node + Express (serverless-ready)
@@ -100,14 +103,18 @@ cp .env.example .env
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-3.5-flash
-GEMINI_FALLBACK_MODEL=gemini-3.8-flash
+# optional extra keys, rotated automatically when one is rate-limited
+GEMINI_API_KEYS=
+GEMINI_MODEL=gemini-3.7-flash
+GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite
 STATE_SECRET=any-long-random-string
 ALLOWED_ORIGINS=http://localhost:5173
 PORT=8787
 ```
 
-> Model availability moves fast. The app tries `GEMINI_MODEL`, then `GEMINI_FALLBACK_MODEL`. Reference a model that your key can actually list via `GET /v1beta/models`. `gemini-2.5-flash` and `gemini-2.0-flash` are retired for new keys; `gemini-3.5-flash` is current and fast.
+> Model availability moves fast. The app tries `GEMINI_MODEL`, then each model in `GEMINI_FALLBACK_MODELS`. Free-tier quotas are per model, so a 429 on one model rotates to the next instead of failing. Check what your key can list via `GET /v1beta/models`. `gemini-2.5-flash` and `gemini-2.0-flash` are retired for new keys.
+>
+> **Quota tip for the live pitch:** a single free key can exhaust its per-model daily quota during rehearsals. Create a second key in a fresh AI Studio project and put both in `GEMINI_API_KEYS` (comma-separated) for automatic rotation.
 
 ### 4.3 Run both apps
 
@@ -146,8 +153,9 @@ npx vercel --prod
 - Root directory: `backend`
 - Environment variables (Project → Settings → Environment Variables):
   - `GEMINI_API_KEY`
-  - `GEMINI_MODEL=gemini-3.5-flash`
-  - `GEMINI_FALLBACK_MODEL=gemini-3.8-flash`
+  - `GEMINI_MODEL=gemini-3.7-flash`
+  - `GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite`
+  - `GEMINI_API_KEYS` (optional extra keys)
   - `STATE_SECRET=<random string>`
   - `ALLOWED_ORIGINS=https://<your-frontend>.vercel.app`
 
@@ -185,6 +193,7 @@ Responses include `{ token, state, messages, summary, meta }`. `meta.degraded` m
 ## 7. Security and privacy
 
 - Gemini key lives only in backend environment variables; never in the bundle, responses, or repo.
+- Optional `GEMINI_API_KEYS` rotates across keys when one hits its free-tier rate limit.
 - Learner text is capped (2000 chars), stripped of control characters, and treated as data.
 - Injection guard blocks role-change / prompt-extraction attempts **before** the model call.
 - No accounts, no cookies, no analytics, no stored learner data.
@@ -195,16 +204,27 @@ Responses include `{ token, state, messages, summary, meta }`. `meta.degraded` m
 
 ## 8. Demo script (3 minutes)
 
-1. Show the practice problem and the run rail (3 attempts, 2 hints).
-2. Click **Partial** → hint targets the missing boundary updates.
-3. Click **Correct** → label **Developing** + evidence + next step.
-4. **New run** → **Show solution** → **Reveal solution** → label **Getting Started**.
-5. **New run** → **Injection** → redirect, hint counter unchanged.
+1. Land on the workspace: rail, task, counters, checklist, editor — no login.
+2. Click **Partial** (under *Demo inputs*) → lilac hint calls out the missing boundary updates.
+3. Click **Correct** → **Developing** label, evidence, next step. Checklist fills in.
+4. **New run** → **Show solution** → **Reveal solution** → the rail animates 0–8 → 5–8 → 5,
+   highlights 31 at index 5, and the table appears. Step controls let you scrub.
+5. **New run** → **Injection** → redirect; hint counter unchanged.
 6. Point at the rail: server-enforced counters, labelled fallback, key never client-side.
+
+## 9. Design notes
+
+- Palette: paper `#F8F5ED`, aubergine `#39244E`, lilac `#EEE5F8`, pear `#DDF477`, plum `#241C2A`.
+- Fraunces for headings, Inter for controls and body, JetBrains Mono for the rail.
+- The split-circle mark is drawn inline (no icon dependency) and reused on tutor cards.
+- The rail stays neutral during attempts. Only the target chip is highlighted, so the answer
+  never leaks early. The trace reveal is the single moment where pear takes over.
+- Reduced motion is respected: the trace jumps to its final step and transitions are disabled.
+- The `Concept Card` opens a drawer so the workspace never loses its place.
 
 ---
 
-## 9. Known limitations
+## 10. Known limitations
 
 - One fixed concept card (Binary Search), as required by the brief — not a general tutor.
 - Run state is stateless and signed; it is not persisted across devices, by design.

@@ -54,9 +54,9 @@ export function createApp({ ai = askTutor } = {}) {
     const cfg = getConfig();
     res.json({
       ok: true,
-      service: 'bisect-tutor',
+      service: 'halfstep-tutor',
       model: cfg.model,
-      aiConfigured: Boolean(cfg.apiKey),
+      aiConfigured: cfg.apiKeys.length > 0,
       limits: { turns: 3, hints: 2, clarifications: 1 },
     });
   });

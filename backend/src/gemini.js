@@ -14,6 +14,26 @@ const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Free tiers rate-limit per model. Remember which model last worked and park
+ * rate-limited models for a few minutes, so a burst of turns does not spend
+ * five failed requests before reaching one with quota left.
+ */
+const MODEL_COOLDOWN_MS = 5 * 60 * 1000;
+const modelCooldownUntil = new Map();
+let preferredModel = null;
+
+function orderModels(models) {
+  const now = Date.now();
+  const ready = models.filter((model) => (modelCooldownUntil.get(model) ?? 0) < now);
+  const cooling = models.filter((model) => (modelCooldownUntil.get(model) ?? 0) >= now);
+  const ordered = [...ready, ...cooling];
+  if (preferredModel && ordered.includes(preferredModel)) {
+    return [preferredModel, ...ordered.filter((model) => model !== preferredModel)];
+  }
+  return ordered;
+}
+
 async function callOnce({ model, apiKey, system, user, signal }) {
   const cfg = getConfig();
   const url = `${ENDPOINT}/${encodeURIComponent(model)}:generateContent`;
@@ -95,21 +115,33 @@ function normalise(parsed) {
  */
 export async function askTutor({ system, user, signal }) {
   const cfg = getConfig();
-  if (!cfg.apiKey) throw new ProviderError('GEMINI_API_KEY is not configured', { retryable: false });
+  const keys = cfg.apiKeys.length > 0 ? cfg.apiKeys : [cfg.apiKey].filter(Boolean);
+  if (keys.length === 0) throw new ProviderError('GEMINI_API_KEY is not configured', { retryable: false });
 
-  const models = [...new Set([cfg.model, cfg.fallbackModel].filter(Boolean))];
+  // Different models carry separate free-tier quotas, so rotate on 429.
+  const models = orderModels([...new Set([cfg.model, ...cfg.fallbackModels].filter(Boolean))]);
   let lastError;
 
-  for (const model of models) {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const raw = await callOnce({ model, apiKey: cfg.apiKey, system, user, signal });
-        return { ...normalise(extractJson(raw)), model, provider: 'gemini' };
-      } catch (err) {
-        lastError = err;
-        if (err?.status === 404) break; // model unavailable, try the next one
-        if (err?.retryable === false) throw err;
-        if (attempt === 0) await sleep(400);
+  // Rotate keys first (separate per-key quotas), then the fallback model.
+  for (const apiKey of keys) {
+    for (const model of models) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const raw = await callOnce({ model, apiKey, system, user, signal });
+          preferredModel = model;
+          return { ...normalise(extractJson(raw)), model, provider: 'gemini' };
+        } catch (err) {
+          lastError = err;
+          if (err?.status === 404) break; // model unavailable, try the next one
+          if (err?.status === 429) {
+            // separate quota per model: park it briefly, try the next one
+            modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
+            if (preferredModel === model) preferredModel = null;
+            break;
+          }
+          if (err?.retryable === false) throw err;
+          if (attempt === 0) await sleep(400);
+        }
       }
     }
   }

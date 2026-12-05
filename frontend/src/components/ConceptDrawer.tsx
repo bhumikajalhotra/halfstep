@@ -1,0 +1,142 @@
+import { useEffect, useRef } from 'react';
+import type { ConceptCard } from '../types';
+import { SplitCircle } from './SplitCircle';
+import { XIcon } from './icons';
+
+interface ConceptDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  card: ConceptCard | null;
+}
+
+export function ConceptDrawer({ open, onClose, card }: ConceptDrawerProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50">
+      <button
+        type="button"
+        aria-label="Close concept card"
+        className="absolute inset-0 h-full w-full cursor-default bg-plum/30 backdrop-blur-[2px]"
+        onClick={onClose}
+        tabIndex={-1}
+      />
+
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="concept-title"
+        className="absolute right-0 top-0 flex h-full w-full max-w-[460px] flex-col border-l border-aubergine/15 bg-paper shadow-[-24px_0_60px_-30px_rgba(36,28,42,0.35)]"
+      >
+        <div className="flex items-center justify-between border-b border-aubergine/10 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <SplitCircle className="h-4 w-4" />
+            <h2 id="concept-title" className="font-serif text-[20px] font-semibold">
+              Concept Card
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="grid h-8 w-8 place-items-center rounded-md text-ink hover:bg-aubergine/[0.06] hover:text-aubergine"
+            aria-label="Close concept card"
+          >
+            <XIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          {card ? (
+            <>
+              <p className="text-[14px] leading-relaxed text-ink">{card.objective}</p>
+
+              <div className="mt-5 rounded-lg border border-aubergine/15 bg-card p-4">
+                <p className="eyebrow">Practice problem</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[12.5px] text-aubergine">
+                  {card.practice.array.map((value) => (
+                    <span
+                      key={value}
+                      className={
+                        value === card.practice.target
+                          ? 'rounded bg-pear px-1.5 py-0.5 font-semibold'
+                          : 'rounded bg-stone px-1.5 py-0.5'
+                      }
+                    >
+                      {value}
+                    </span>
+                  ))}
+                  <span className="ml-1 text-ink">target {card.practice.target}</span>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-6">
+                {card.sections.map((section) => (
+                  <section key={section.heading}>
+                    <h3 className="font-serif text-[19px] font-semibold">{section.heading}</h3>
+                    {section.body && (
+                      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink">{section.body}</p>
+                    )}
+                    {section.steps && (
+                      <ol className="mt-2 space-y-1.5">
+                        {section.steps.map((step, index) => (
+                          <li key={step} className="flex gap-2.5 text-[13.5px] leading-relaxed text-ink">
+                            <span className="mt-0.5 font-mono text-[11px] text-aubergine/60">
+                              {index + 1}.
+                            </span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {section.bullets && (
+                      <ul className="mt-2 space-y-1.5">
+                        {section.bullets.map((bullet) => (
+                          <li key={bullet} className="flex gap-2.5 text-[13.5px] leading-relaxed text-ink">
+                            <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-aubergine/40" />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                ))}
+              </div>
+
+              <div className="mt-7 border-t border-aubergine/10 pt-5">
+                <p className="eyebrow">How this run works</p>
+                <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-ink">
+                  <li>Three attempts, two progressive hints, one clarifying question.</li>
+                  <li>A correct trace ends the run and shows your understanding summary.</li>
+                  <li>The worked solution appears only when you ask for it or after the final attempt.</li>
+                </ul>
+              </div>
+            </>
+          ) : (
+            <p className="text-[14px] text-ink">Loading the concept card…</p>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}

@@ -1,9 +1,9 @@
 {
-  "name": "promptwars-backend",
+  "name": "halfstep-backend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Server-side tutor engine for Bisect — AI Learning Companion (Binary Search).",
+  "description": "Server-side tutor engine for Halfstep — AI Learning Companion (Binary Search).",
   "engines": {
     "node": ">=20"
   },
